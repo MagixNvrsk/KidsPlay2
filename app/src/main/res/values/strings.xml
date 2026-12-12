@@ -31,4 +31,5 @@
     <string name="theme_title">Тема оформления</string>
     <string name="theme_space">Космос и динозавры</string>
     <string name="theme_magic">Принцессы и единороги</string>
+    <string name="folder_not_configured">Папка с файлами ещё не выбрана. Попросите родителей настроить библиотеку.</string>
 </resources>
