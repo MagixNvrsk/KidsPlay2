@@ -159,6 +159,9 @@ public class ParentSetupActivity extends Activity {
                 showSettings();
             }).show());
         root.addView(resetToday, new LinearLayout.LayoutParams(-1, dp(54)));
+        Button changePin = new Button(this); changePin.setText(R.string.change_pin);
+        changePin.setOnClickListener(v -> changePin());
+        root.addView(changePin, new LinearLayout.LayoutParams(-1, dp(54)));
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", Math.min(360, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5)).putInt("slideshow_interval_seconds", slideshowIntervals.getCheckedRadioButtonId()).commit();
@@ -199,5 +202,29 @@ public class ParentSetupActivity extends Activity {
         try { for (int i=0;i<out.length;i++) out[i]=(byte)Integer.parseInt(value.substring(i*2,i*2+2),16); }
         catch (Exception e) { return new byte[0]; }
         return out;
+    }
+    private void changePin() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(4));
+        final EditText first = pinField(getString(R.string.new_pin));
+        final EditText second = pinField(getString(R.string.pin_confirm));
+        box.addView(first);
+        box.addView(second);
+        new AlertDialog.Builder(this).setTitle(R.string.change_pin).setView(box)
+            .setPositiveButton(R.string.save, (dialog, which) -> {
+                String a = first.getText().toString();
+                String b = second.getText().toString();
+                if (a.length() != 4 || !a.equals(b)) {
+                    Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                byte[] salt = new byte[16];
+                new SecureRandom().nextBytes(salt);
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(SALT, hex(salt)).putString(HASH, hash(a, salt))
+                    .putInt("pin_failures", 0).putLong("pin_lock_until", 0L).commit();
+                Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
+            }).setNegativeButton(R.string.cancel, null).show();
     }
 }
