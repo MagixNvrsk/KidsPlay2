@@ -24,4 +24,5 @@
     <string name="pin_saved">PIN saved</string>
     <string name="fullscreen">Fullscreen mode</string>
     <string name="daily_limit">Daily limit (minutes, 0 — off)</string>
+    <string name="pin_locked">Too many attempts. Wait 30 seconds.</string>
 </resources>
