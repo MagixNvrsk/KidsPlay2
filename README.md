@@ -1,21 +1,56 @@
-# KidsPlay — Java/API 13 foundation
+# KidsPlay
 
-This branch starts a separate Java implementation based on `agent.md`. The original `kidsplay.apk` in the repository root is not modified.
+Детский офлайн-медиапроигрыватель для Android. Проект развивается как отдельная Java-реализация по требованиям `agent.md`; исходный `kidsplay.apk` в корне репозитория сохраняется без изменений.
 
-## Current state
+## Текущее состояние
 
-- Android application module with `minSdk 13`, `targetSdk 35`, and `compileSdk 35`.
-- Java-only entry activity and a simple three-tile home screen.
-- Holo theme and resources compatible with the Android 3.2-era UI toolkit.
-- No INTERNET permission and no third-party media player dependencies.
-- This is only the project foundation: the tiles are not wired to media screens yet.
+- Java-приложение, `minSdk 13`, `targetSdk 35`, `compileSdk 35`.
+- Главный экран с плитками мультфильмов, музыки и фото.
+- Родительский режим с четырёхзначным PIN; при первом запуске настройка PIN обязательна.
+- Выбор отдельных папок для видео, музыки и фотографий; SAF на API 19+, путь к папке на более старых версиях.
+- SQLite-кеш медиатеки.
+- Воспроизведение системным `MediaPlayer`; музыка может продолжать играть в фоновом сервисе.
+- Фото с адаптивным уменьшением Bitmap, фоновым декодированием и листанием.
+- Слайдшоу с интервалами 3/5/10/15 секунд.
+- Дневной лимит экранного времени, родительское продление, сброс за день и автозапуск.
+- Две цветовые темы, полноэкранный режим, смена PIN.
+- Нет разрешения INTERNET и сторонних медиаплееров.
 
-## Build
+## Сборка
 
-Requires JDK 17, Android SDK Platform 35, and Gradle 8.9:
+Требуются JDK 17, Android SDK Platform 35 и Gradle 8.9:
 
 ```sh
 gradle :app:assembleDebug
 ```
 
-The build has not yet been executed in this change. API 13 device compatibility must be verified on an emulator/device; a successful modern-SDK compile alone is not sufficient.
+GitHub Actions собирает debug APK при изменениях проекта. Последняя проверенная сборка после этапа 11: [Actions run](https://github.com/MagixNvrsk/KidsPlay2/actions/runs/48973427433).
+
+## Реализованные этапы
+
+1. Java-каркас и навигация.
+2. Сканирование медиапапок, SQLite-кеш и браузер файлов.
+3. Системное воспроизведение аудио/видео и просмотр фото.
+4. PIN и родительские настройки.
+5. Учёт экранного времени, дневной лимит и автозапуск.
+6. Выбор тем, управление воспроизведением и AudioFocus.
+7. Защита выбора папок родительским режимом.
+8. Дополнительное время и сброс дневного счётчика.
+9. Настройка интервала слайдшоу и жесты листания.
+10. Фоновое воспроизведение музыки через сервис.
+11. Обязательная настройка PIN при первом запуске.
+
+## Известные ограничения и следующие задачи
+
+- Сканирование папок пока выполняется синхронно; большие библиотеки могут задерживать интерфейс. Следующий этап — фоновое сканирование с отменой, индикацией прогресса и безопасной публикацией результата в SQLite.
+- Темы пока реализованы главным образом цветовыми палитрами; оригинальные иллюстрации, фоновые изображения и звуки ещё требуют доработки.
+- Совместимость с API 13 и современными Android подтверждена настройкой проекта и успешной компиляцией, но не полноценными испытаниями на физических устройствах.
+- Кодеки зависят от прошивки устройства и системного `MediaPlayer`.
+- APK из CI — debug-сборка; release-подпись ещё не настроена.
+
+## Проверки и безопасность
+
+- Успешная сборка Android APK в GitHub Actions обязательна перед объединением изменений.
+- Не добавлять INTERNET permission, рекламу, аналитику, сетевую загрузку контента или сторонние плееры.
+- Не изменять и не перезаписывать корневой `kidsplay.apk`.
+- Не считать успешную компиляцию заменой тестирования на Android 3.2/API 13 и современных версиях.
