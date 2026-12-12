@@ -72,8 +72,10 @@ public class ParentSetupActivity extends Activity {
                 String storedHash = prefs.getString(HASH, "");
                 byte[] storedSalt = unhex(prefs.getString(SALT, ""));
                 String algorithm = prefs.getString("pin_hash_algorithm", "sha256");
-                boolean valid = value.length() == 4 && PinSecurity.verify(value, storedSalt, storedHash,
-                    PinSecurity.ALGORITHM.equals(algorithm));
+                boolean knownAlgorithm = PinSecurity.ALGORITHM.equals(algorithm) || "sha256".equals(algorithm);
+                boolean valid = value.length() == 4 && knownAlgorithm
+                    && PinSecurity.verify(value, storedSalt, storedHash,
+                        PinSecurity.ALGORITHM.equals(algorithm));
                 if (valid) {
                     android.content.SharedPreferences.Editor success = prefs.edit()
                         .putInt("pin_failures", 0).putLong("pin_lock_until", 0L);
