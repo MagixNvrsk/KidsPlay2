@@ -39,8 +39,10 @@ public final class ScreenTimeGuard {
     public ScreenTimeGuard(Activity activity) { this.activity = activity; }
     public void onResume() {
         dialogShown = false;
-        if (ScreenTimeTracker.start(activity)) handler.postDelayed(checker, 1000L);
-        else checker.run();
+        if (ScreenTimeTracker.start(activity)) {
+            long remaining = ScreenTimeTracker.millisUntilLimit(activity);
+            handler.postDelayed(checker, ScreenTimeMath.nextCheckDelayMillis(remaining));
+        } else checker.run();
     }
     public void onPause() {
         handler.removeCallbacks(checker);
