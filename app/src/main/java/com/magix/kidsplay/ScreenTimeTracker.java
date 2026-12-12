@@ -33,8 +33,9 @@ public final class ScreenTimeTracker {
         resetIfNewDay(p);
         int limit = p.getInt("daily_limit", 0);
         if (limit <= 0) { startedAt = SystemClock.elapsedRealtime(); return true; }
-        limit += p.getInt("bonus_minutes_today", 0);
-        if (p.getLong("spent_today_ms", 0L) >= limit * 60000L) return false;
+        long spent = Math.max(0L, p.getLong("spent_today_ms", 0L));
+        long allowance = ScreenTimeMath.allowanceMillis(limit, p.getInt("bonus_minutes_today", 0));
+        if (spent >= allowance) return false;
         startedAt = SystemClock.elapsedRealtime();
         return true;
     }
@@ -43,9 +44,11 @@ public final class ScreenTimeTracker {
         if (startedAt == 0L) return;
         SharedPreferences p = prefs(context);
         resetIfNewDay(p);
-        long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
+        long now = SystemClock.elapsedRealtime();
+        long elapsed = Math.max(0L, now - startedAt);
         startedAt = 0L;
-        p.edit().putLong("spent_today_ms", p.getLong("spent_today_ms", 0L) + elapsed).commit();
+        long spent = Math.max(0L, p.getLong("spent_today_ms", 0L));
+        p.edit().putLong("spent_today_ms", ScreenTimeMath.saturatedAdd(spent, elapsed)).commit();
     }
 
     public static synchronized boolean isLimitReached(Context context) {
@@ -53,8 +56,18 @@ public final class ScreenTimeTracker {
         resetIfNewDay(p);
         int limit = p.getInt("daily_limit", 0);
         if (limit <= 0) return false;
-        limit += p.getInt("bonus_minutes_today", 0);
-        long elapsed = startedAt == 0L ? 0L : Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
-        return p.getLong("spent_today_ms", 0L) + elapsed >= limit * 60000L;
+
+        long now = SystemClock.elapsedRealtime();
+        long elapsed = startedAt == 0L ? 0L : Math.max(0L, now - startedAt);
+        long spent = Math.max(0L, p.getLong("spent_today_ms", 0L));
+
+        // The guard calls this once per second. Checkpoint each interval so a
+        // process killed while media is playing cannot discard the whole session.
+        if (startedAt != 0L && elapsed > 0L) {
+            spent = ScreenTimeMath.saturatedAdd(spent, elapsed);
+            p.edit().putLong("spent_today_ms", spent).apply();
+            startedAt = now;
+        }
+        return ScreenTimeMath.isLimitReached(limit, p.getInt("bonus_minutes_today", 0), spent, 0L);
     }
 }
