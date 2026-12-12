@@ -47,7 +47,11 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     }
 
     protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
-    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
+    protected void onPause() {
+        if (timeGuard != null) timeGuard.onPause();
+        if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { }
+        super.onPause();
+    }
 
     private void buildPlayer() {
         LinearLayout root = new LinearLayout(this);
@@ -131,7 +135,6 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         prepared = false;
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
     }
-    protected void onPause() { super.onPause(); if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { } }
     protected void onDestroy() { handler.removeCallbacks(slideTask); releasePlayer(); super.onDestroy(); }
     public void surfaceCreated(SurfaceHolder holder) {
         if ("video".equals(category) && player != null) {
