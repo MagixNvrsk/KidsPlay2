@@ -20,5 +20,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".MediaBrowserActivity" android:exported="false" />
+        <activity android:name=".MediaPlaybackActivity" android:exported="false" />
+        <activity android:name=".ParentSetupActivity" android:exported="false" android:excludeFromRecents="true" />
     </application>
 </manifest>
