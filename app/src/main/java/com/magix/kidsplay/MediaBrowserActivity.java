@@ -51,10 +51,11 @@ public class MediaBrowserActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(12), dp(12), dp(12));
-        root.setBackgroundColor(0xff101a35);
+        ThemeManager.Palette palette = ThemeManager.palette(this);
+        root.setBackgroundColor(palette.background);
         TextView title = new TextView(this);
         title.setText("video".equals(category) ? R.string.video : ("music".equals(category) ? R.string.music : R.string.photos));
-        title.setTextColor(0xffffffff); title.setTextSize(26); title.setGravity(Gravity.CENTER);
+        title.setTextColor(palette.text); title.setTextSize(26); title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(58)));
         LinearLayout actions = new LinearLayout(this);
         Button folderButton = new Button(this); folderButton.setText(R.string.choose_folder);
