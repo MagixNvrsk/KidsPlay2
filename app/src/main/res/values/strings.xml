@@ -14,6 +14,7 @@
     <string name="scanning">Сканирование…</string>
     <string name="scanning_progress">Проверено: %1$d, найдено: %2$d</string>
     <string name="files_found">Найдено файлов: %1$d</string>
+    <string name="scan_incomplete">Сканирование прервано или доступ к папке потерян. Сохранён предыдущий список.</string>
     <string name="previous">Предыдущий</string>
     <string name="next">Следующий</string>
     <string name="play_pause">Пуск / Пауза</string>
