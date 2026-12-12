@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KidsPlay</string>
+    <string name="video">Видео</string>
+    <string name="music">Музыка</string>
+    <string name="photos">Фото</string>
+    <string name="parent_mode">Родителям</string>
+    <string name="choose_folder">Выбрать папку</string>
+    <string name="refresh_library">Обновить</string>
+    <string name="folder_path">Путь к папке</string>
+    <string name="save">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="back">Назад</string>
+    <string name="scanning">Сканирование…</string>
+    <string name="files_found">Найдено файлов: %1$d</string>
+    <string name="previous">Предыдущий</string>
+    <string name="next">Следующий</string>
+    <string name="play_pause">Пуск / Пауза</string>
+    <string name="slideshow">Слайдшоу</string>
+    <string name="pin_setup_title">Родительский PIN</string>
+    <string name="pin_setup_message">Создайте PIN из четырёх цифр</string>
+    <string name="pin_confirm">Повторите PIN</string>
+    <string name="pin_mismatch">PIN-коды не совпадают</string>
+    <string name="pin_saved">PIN сохранён</string>
+    <string name="fullscreen">Полноэкранный режим</string>
+    <string name="daily_limit">Дневной лимит (минуты, 0 — выключен)</string>
+    <string name="pin_locked">Слишком много попыток. Подождите 30 секунд.</string>
+    <string name="time_finished">Время мультфильмов закончилось. На сегодня пора отдохнуть.</string>
+    <string name="autostart">Запускать при включении устройства</string>
+    <string name="open_after_boot">Нажмите, чтобы открыть детский проигрыватель</string>
+    <string name="theme_title">Тема оформления</string>
+    <string name="theme_space">Космос и динозавры</string>
+    <string name="theme_magic">Принцессы и единороги</string>
+    <string name="folder_not_configured">Папка с файлами ещё не выбрана. Попросите родителей настроить библиотеку.</string>
+    <string name="bonus_time">Дополнительное время: %1$d мин. (ползунок — добавить)</string>
+    <string name="reset_today">Сбросить лимит за сегодня</string>
+    <string name="reset_today_confirm">Обнулить использованное и дополнительное время за сегодня?</string>
+    <string name="limit_reset">Лимит на сегодня сброшен</string>
+    <string name="slideshow_interval">Интервал слайдшоу</string>
+    <string name="seconds_value">%1$d сек.</string>
+    <string name="photo_load_failed">Не удалось открыть фотографии в выбранной папке.</string>
+</resources>
