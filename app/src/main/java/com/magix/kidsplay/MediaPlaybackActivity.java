@@ -17,6 +17,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.SeekBar;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import java.io.InputStream;
@@ -32,6 +33,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private ImageView image;
     private TextView title;
     private LinearLayout controls;
+    private SeekBar seekBar;
+    private TextView playbackTime;
+    private boolean userSeeking = false;
     private Handler handler = new Handler();
     private boolean slideshow = false;
     private boolean prepared = false;
@@ -44,6 +48,23 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private AsyncTask<Void, Void, Bitmap> photoTask;
     private Bitmap currentPhoto;
     private int photoFailures = 0;
+    private final Runnable progressTask = new Runnable() {
+        public void run() {
+            if (player != null && prepared && seekBar != null && !userSeeking) {
+                try {
+                    int duration = player.getDuration();
+                    int current = player.getCurrentPosition();
+                    if (duration > 0) seekBar.setProgress((int)((long)current * 1000L / duration));
+                    if (playbackTime != null) playbackTime.setText(formatTime(current) + " / " + formatTime(duration));
+                } catch (Exception ignored) { }
+            }
+            if (player != null && prepared) handler.postDelayed(this, 500L);
+        }
+    };
+    private String formatTime(int milliseconds) {
+        int total = Math.max(0, milliseconds / 1000);
+        return String.format(java.util.Locale.US, "%d:%02d", total / 60, total % 60);
+    }
     private final Runnable hideControlsTask = new Runnable() { public void run() { hideControls(); } };
     private final Runnable finishHideControlsTask = new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } };
 
@@ -86,17 +107,40 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(48)));
         surface = new SurfaceView(this); surface.getHolder().addCallback(this);
         root.addView(surface, new LinearLayout.LayoutParams(-1, 0, 1));
-        controls = new LinearLayout(this); controls.setGravity(Gravity.CENTER);
-        Button prev = button(R.string.previous); prev.setOnClickListener(v -> move(-1)); controls.addView(prev);
-        Button toggle = button(R.string.play_pause); toggle.setOnClickListener(v -> togglePlayback()); controls.addView(toggle);
-        Button next = button(R.string.next); next.setOnClickListener(v -> move(1)); controls.addView(next);
-        Button back = button(R.string.back); back.setOnClickListener(v -> finish()); controls.addView(back);
-        root.addView(controls, new LinearLayout.LayoutParams(-1, dp(64)));
+        controls = new LinearLayout(this); controls.setOrientation(LinearLayout.VERTICAL); controls.setGravity(Gravity.CENTER);
+        seekBar = new SeekBar(this); seekBar.setMax(1000);
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser && player != null && prepared) {
+                    try { if (playbackTime != null) playbackTime.setText(formatTime((int)((long)player.getDuration() * progress / 1000L)) + " / " + formatTime(player.getDuration())); } catch (Exception ignored) { }
+                }
+            }
+            public void onStartTrackingTouch(SeekBar bar) { userSeeking = true; showControls(); }
+            public void onStopTrackingTouch(SeekBar bar) {
+                if (player != null && prepared) try { player.seekTo((int)((long)player.getDuration() * bar.getProgress() / 1000L)); } catch (Exception ignored) { }
+                userSeeking = false; updatePlaybackProgress();
+            }
+        });
+        controls.addView(seekBar, new LinearLayout.LayoutParams(-1, dp(32)));
+        playbackTime = new TextView(this); playbackTime.setTextColor(0xffffffff); playbackTime.setTextSize(12); playbackTime.setGravity(Gravity.CENTER);
+        controls.addView(playbackTime, new LinearLayout.LayoutParams(-1, dp(20)));
+        LinearLayout buttons = new LinearLayout(this); buttons.setGravity(Gravity.CENTER);
+        Button prev = button(R.string.previous); prev.setOnClickListener(v -> move(-1)); buttons.addView(prev);
+        Button toggle = button(R.string.play_pause); toggle.setOnClickListener(v -> togglePlayback()); buttons.addView(toggle);
+        Button next = button(R.string.next); next.setOnClickListener(v -> move(1)); buttons.addView(next);
+        Button back = button(R.string.back); back.setOnClickListener(v -> finish()); buttons.addView(back);
+        controls.addView(buttons, new LinearLayout.LayoutParams(-1, dp(56)));
+        root.addView(controls, new LinearLayout.LayoutParams(-1, dp(108)));
         root.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
         surface.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
         title.setOnClickListener(v -> showControls());
         setContentView(root);
         showControls();
+    }
+
+    private void updatePlaybackProgress() {
+        handler.removeCallbacks(progressTask);
+        if (player != null && prepared) handler.post(progressTask);
     }
 
     private void buildPhoto() {
@@ -158,7 +202,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
                 Uri uri = Uri.parse(uris.get(position));
                 if ("file".equals(uri.getScheme())) player.setDataSource(uri.getPath());
                 else player.setDataSource(this, uri);
-                player.setOnPreparedListener(mp -> { prepared = true; mp.start(); showControls(); });
+                player.setOnPreparedListener(mp -> { prepared = true; mp.start(); updatePlaybackProgress(); showControls(); });
                 player.setOnCompletionListener(mp -> move(1));
                 player.setOnErrorListener((mp, what, extra) -> { move(1); return true; });
                 player.prepareAsync();
@@ -261,10 +305,14 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private void releasePlayer() {
         if (audioManager != null) try { audioManager.abandonAudioFocus(audioFocusListener); } catch (Exception ignored) { }
         prepared = false;
+        handler.removeCallbacks(progressTask);
+        if (seekBar != null) seekBar.setProgress(0);
+        if (playbackTime != null) playbackTime.setText("0:00 / 0:00");
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
     }
     protected void onDestroy() {
         handler.removeCallbacks(slideTask);
+        handler.removeCallbacks(progressTask);
         handler.removeCallbacks(hideControlsTask);
         if (photoTask != null) photoTask.cancel(true);
         if (currentPhoto != null && !currentPhoto.isRecycled()) currentPhoto.recycle();
