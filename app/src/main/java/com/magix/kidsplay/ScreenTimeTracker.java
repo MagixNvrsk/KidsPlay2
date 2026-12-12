@@ -39,10 +39,10 @@ public final class ScreenTimeTracker {
 
     public static synchronized void stop(Context context) {
         if (startedAt == 0L) return;
-        long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
-        startedAt = 0L;
         SharedPreferences p = prefs(context);
         resetIfNewDay(p);
+        long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
+        startedAt = 0L;
         p.edit().putLong("spent_today_ms", p.getLong("spent_today_ms", 0L) + elapsed).commit();
     }
 
