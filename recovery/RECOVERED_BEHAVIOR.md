@@ -83,3 +83,15 @@ Recovered from `KidPrefs.java`:
 - Map PlaybackService state transitions, audio focus, repeat behavior, and error recovery.
 - Create a clean Gradle project with a Java-only, API-13-compatible UI and storage layer.
 - Build and test on API 13, 19, 29, 34, and 35. The original APK's successful decompilation is not evidence that such a port already builds.
+
+### Exact PIN derivation and lockout parameters
+
+Further inspection of the complete `KidPrefs` methods confirmed:
+
+- A PIN must be exactly four decimal digits.
+- A fresh 24-byte cryptographically random salt is generated for each saved PIN.
+- PBKDF2 derives a 256-bit hash with 85,000 iterations.
+- The algorithm is `PBKDF2WithHmacSHA256` on API 26+ and `PBKDF2WithHmacSHA1` on earlier Android versions.
+- Hash comparison uses `MessageDigest.isEqual`.
+- After the fifth failed attempt, the app starts a 30-second lockout and clears the mistake counter. Both wall-clock and monotonic deadlines are stored; the monotonic deadline is preferred when it is within a 30-second tolerance.
+- A successful verification clears the failure and lockout fields.
