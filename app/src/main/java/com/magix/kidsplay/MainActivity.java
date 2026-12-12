@@ -1,6 +1,7 @@
 package com.magix.kidsplay;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -10,10 +11,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/**
- * Minimal API-13-compatible entry screen.
- * Feature screens are intentionally added in later implementation steps.
- */
 public class MainActivity extends Activity {
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -22,7 +19,6 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -35,33 +31,44 @@ public class MainActivity extends Activity {
         title.setTextSize(30);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        root.addView(title, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(72)));
+        root.addView(title, new LinearLayout.LayoutParams(-1, dp(72)));
 
-        addTile(root, R.string.video, Color.rgb(27, 105, 154));
-        addTile(root, R.string.music, Color.rgb(35, 133, 119));
-        addTile(root, R.string.photos, Color.rgb(111, 77, 151));
+        addTile(root, R.string.video, Color.rgb(27, 105, 154), "video");
+        addTile(root, R.string.music, Color.rgb(35, 133, 119), "music");
+        addTile(root, R.string.photos, Color.rgb(111, 77, 151), "photos");
 
+        Button parents = new Button(this);
+        parents.setText(R.string.parent_mode);
+        parents.setTextSize(16);
+        parents.setTransformationMethod(null);
+        parents.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View view) {
+                startActivity(new Intent(MainActivity.this, ParentSetupActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams parentParams = new LinearLayout.LayoutParams(-1, dp(54));
+        parentParams.topMargin = dp(18);
+        root.addView(parents, parentParams);
         setContentView(root);
     }
 
-    private void addTile(LinearLayout root, int label, int color) {
+    private void addTile(LinearLayout root, int label, int color, final String category) {
         Button tile = new Button(this);
         tile.setText(getString(label));
         tile.setTextSize(26);
         tile.setTextColor(Color.WHITE);
-        tile.setAllCaps(false);
+        tile.setTransformationMethod(null);
         tile.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         tile.setBackgroundColor(color);
         tile.setMinHeight(dp(72));
         tile.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View view) {
-                // Player and gallery destinations are implemented in later steps.
+                Intent intent = new Intent(MainActivity.this, MediaBrowserActivity.class);
+                intent.putExtra("category", category);
+                startActivity(intent);
             }
         });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(88));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(88));
         params.topMargin = dp(12);
         root.addView(tile, params);
     }
