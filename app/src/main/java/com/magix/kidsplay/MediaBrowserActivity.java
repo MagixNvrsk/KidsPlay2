@@ -171,7 +171,7 @@ public class MediaBrowserActivity extends Activity {
     private void loadLibrary(boolean rescan) {
         if (folder.length() == 0) { chooseFolder(); return; }
         if (!rescan) {
-            items = database.get(category);
+            items = database.get(category, folder);
             if (items.size() > 0) {
                 showItems();
                 return;
@@ -194,16 +194,18 @@ public class MediaBrowserActivity extends Activity {
         list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names));
     }
 
-    private class LibraryScanTask extends AsyncTask<Void, Integer, ArrayList<MediaLibrary.Item>> {
-        protected ArrayList<MediaLibrary.Item> doInBackground(Void... ignored) {
-            ArrayList<MediaLibrary.Item> scanned = MediaLibrary.scan(getApplicationContext(), category, folder,
+    private class LibraryScanTask extends AsyncTask<Void, Integer, MediaLibrary.ScanResult> {
+        protected MediaLibrary.ScanResult doInBackground(Void... ignored) {
+            MediaLibrary.ScanResult scanned = MediaLibrary.scanChecked(getApplicationContext(), category, folder,
                 new MediaLibrary.ScanListener() {
                     public boolean isCancelled() { return LibraryScanTask.this.isCancelled(); }
                     public void onProgress(int visited, int found) {
                         if (!isCancelled()) publishProgress(visited, found);
                     }
                 });
-            if (!isCancelled()) database.replace(category, scanned);
+            if (!isCancelled() && scanned.complete && !scanned.cancelled) {
+                database.replace(category, folder, scanned.items);
+            }
             return scanned;
         }
 
@@ -213,14 +215,20 @@ public class MediaBrowserActivity extends Activity {
             }
         }
 
-        protected void onPostExecute(ArrayList<MediaLibrary.Item> result) {
+        protected void onPostExecute(MediaLibrary.ScanResult result) {
             if (scanTask != this || isFinishing()) return;
             scanTask = null;
-            items = result;
-            showItems();
+            if (result.complete && !result.cancelled) {
+                items = result.items;
+                showItems();
+            } else {
+                items = database.get(category, folder);
+                showItems();
+                status.setText(R.string.scan_incomplete);
+            }
         }
 
-        protected void onCancelled(ArrayList<MediaLibrary.Item> result) {
+        protected void onCancelled(MediaLibrary.ScanResult result) {
             if (scanTask == this) {
                 scanTask = null;
                 if (!isFinishing()) status.setText(getString(R.string.files_found, items.size()));

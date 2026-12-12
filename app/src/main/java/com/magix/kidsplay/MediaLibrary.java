@@ -24,28 +24,74 @@ public final class MediaLibrary {
         public Item(String name, String uri) { this.name = name; this.uri = uri; }
     }
 
+    public static final class ScanResult {
+        public final ArrayList<Item> items;
+        public final boolean complete;
+        public final boolean cancelled;
+
+        private ScanResult(ArrayList<Item> items, boolean complete, boolean cancelled) {
+            this.items = items;
+            this.complete = complete;
+            this.cancelled = cancelled;
+        }
+    }
+
+    private static final class ScanState {
+        boolean complete = true;
+        boolean cancelled;
+        int visited;
+    }
+
     private MediaLibrary() {}
 
+    // Compatibility wrapper for callers that only need the discovered items.
     public static ArrayList<Item> scan(Context context, String category, String source) {
-        return scan(context, category, source, null);
+        return scanChecked(context, category, source, null).items;
     }
 
     public static ArrayList<Item> scan(Context context, String category, String source, ScanListener listener) {
+        return scanChecked(context, category, source, listener).items;
+    }
+
+    public static ScanResult scanChecked(Context context, String category, String source, ScanListener listener) {
         ArrayList<Item> result = new ArrayList<Item>();
-        if (source == null || source.length() == 0 || cancelled(listener)) return result;
-        if (source.startsWith("content://") && Build.VERSION.SDK_INT >= 21) {
-            scanTree(context, category, Uri.parse(source), result, listener);
-        } else {
-            scanFile(new File(source), category, result, listener, new int[] {0});
+        ScanState state = new ScanState();
+        if (source == null || source.length() == 0) {
+            state.complete = false;
+            return new ScanResult(result, false, false);
         }
-        if (!cancelled(listener)) {
+        if (cancelled(listener)) {
+            state.cancelled = true;
+            return new ScanResult(result, false, true);
+        }
+        try {
+            if (source.startsWith("content://") && Build.VERSION.SDK_INT >= 21) {
+                if (!hasPersistedTreePermission(context, source)) {
+                    state.complete = false;
+                } else {
+                    scanTree(context, category, Uri.parse(source), result, listener, state);
+                    if (!cancelled(listener) && !hasPersistedTreePermission(context, source)) {
+                        state.complete = false;
+                    }
+                }
+            } else {
+                scanFile(new File(source), category, result, listener, state);
+            }
+        } catch (SecurityException denied) {
+            state.complete = false;
+        } catch (Exception failure) {
+            state.complete = false;
+        }
+        state.cancelled = cancelled(listener);
+        if (state.cancelled) state.complete = false;
+        if (state.complete) {
             Collections.sort(result, new Comparator<Item>() {
                 public int compare(Item a, Item b) {
                     return a.name.toLowerCase(Locale.US).compareTo(b.name.toLowerCase(Locale.US));
                 }
             });
         }
-        return result;
+        return new ScanResult(result, state.complete, state.cancelled);
     }
 
     public static boolean hasPersistedTreePermission(Context context, String source) {
@@ -70,34 +116,61 @@ public final class MediaLibrary {
     }
 
     private static void scanFile(File file, String category, ArrayList<Item> out,
-                                 ScanListener listener, int[] visited) {
-        if (cancelled(listener) || file == null || !file.exists() || !file.canRead()) return;
-        visited[0]++;
-        if (file.isDirectory()) {
-            File[] children = file.listFiles();
-            if (children == null) return;
-            for (File child : children) {
-                if (cancelled(listener)) return;
-                scanFile(child, category, out, listener, visited);
-            }
-        } else if (accepted(file.getName(), category)) {
-            out.add(new Item(file.getName(), Uri.fromFile(file).toString()));
+                                 ScanListener listener, ScanState state) {
+        if (cancelled(listener)) {
+            state.cancelled = true;
+            return;
         }
-        report(listener, visited[0], out.size());
+        if (file == null || !file.exists() || !file.canRead()) {
+            state.complete = false;
+            return;
+        }
+        state.visited++;
+        try {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                if (children == null) {
+                    state.complete = false;
+                    return;
+                }
+                for (File child : children) {
+                    if (cancelled(listener)) {
+                        state.cancelled = true;
+                        return;
+                    }
+                    scanFile(child, category, out, listener, state);
+                    if (!state.complete || state.cancelled) return;
+                }
+            } else if (accepted(file.getName(), category)) {
+                out.add(new Item(file.getName(), Uri.fromFile(file).toString()));
+            }
+        } catch (SecurityException denied) {
+            state.complete = false;
+        }
+        report(listener, state.visited, out.size());
     }
 
     private static void scanTree(Context context, String category, Uri tree,
-                                 ArrayList<Item> out, ScanListener listener) {
+                                 ArrayList<Item> out, ScanListener listener, ScanState state) {
         try {
             String rootId = DocumentsContract.getTreeDocumentId(tree);
-            scanDocument(context.getContentResolver(), tree, rootId, category, out, 0, listener, new int[] {0});
-        } catch (Exception ignored) { }
+            scanDocument(context.getContentResolver(), tree, rootId, category, out, 0, listener, state);
+        } catch (Exception failure) {
+            state.complete = false;
+        }
     }
 
     private static void scanDocument(ContentResolver resolver, Uri tree, String documentId,
                                      String category, ArrayList<Item> out, int depth,
-                                     ScanListener listener, int[] visited) {
-        if (depth > 32 || cancelled(listener)) return;
+                                     ScanListener listener, ScanState state) {
+        if (cancelled(listener)) {
+            state.cancelled = true;
+            return;
+        }
+        if (depth > 32) {
+            state.complete = false;
+            return;
+        }
         Cursor cursor = null;
         try {
             Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
@@ -107,21 +180,29 @@ public final class MediaLibrary {
                 DocumentsContract.Document.COLUMN_MIME_TYPE
             };
             cursor = resolver.query(childrenUri, projection, null, null, null);
-            if (cursor == null) return;
+            if (cursor == null) {
+                state.complete = false;
+                return;
+            }
             while (!cancelled(listener) && cursor.moveToNext()) {
-                visited[0]++;
+                state.visited++;
                 String id = cursor.getString(0);
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    scanDocument(resolver, tree, id, category, out, depth + 1, listener, visited);
+                    scanDocument(resolver, tree, id, category, out, depth + 1, listener, state);
+                    if (!state.complete || state.cancelled) return;
                 } else if (name != null && accepted(name, category)) {
                     Uri itemUri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                     out.add(new Item(name, itemUri.toString()));
                 }
-                report(listener, visited[0], out.size());
+                report(listener, state.visited, out.size());
             }
-        } catch (Exception ignored) {
+            if (cancelled(listener)) state.cancelled = true;
+        } catch (SecurityException denied) {
+            state.complete = false;
+        } catch (Exception failure) {
+            state.complete = false;
         } finally {
             if (cursor != null) cursor.close();
         }

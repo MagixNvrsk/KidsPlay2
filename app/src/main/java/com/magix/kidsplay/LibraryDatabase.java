@@ -8,16 +8,27 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.ArrayList;
 
 public class LibraryDatabase extends SQLiteOpenHelper {
-    public LibraryDatabase(Context context) { super(context, "kidsplay-library.db", null, 1); }
+    public LibraryDatabase(Context context) { super(context, "kidsplay-library.db", null, 2); }
 
     public void onCreate(SQLiteDatabase db) {
+        createMediaTable(db);
+        createSourceTable(db);
+    }
+
+    private void createMediaTable(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE media (_id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, name TEXT NOT NULL, uri TEXT NOT NULL)");
         db.execSQL("CREATE INDEX media_category ON media(category)");
     }
 
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) { }
+    private void createSourceTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE library_sources (category TEXT PRIMARY KEY NOT NULL, source TEXT NOT NULL)");
+    }
 
-    public synchronized void replace(String category, ArrayList<MediaLibrary.Item> items) {
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) createSourceTable(db);
+    }
+
+    public synchronized void replace(String category, String source, ArrayList<MediaLibrary.Item> items) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
@@ -29,13 +40,23 @@ public class LibraryDatabase extends SQLiteOpenHelper {
                 values.put("uri", item.uri);
                 db.insert("media", null, values);
             }
+            ContentValues sourceValues = new ContentValues();
+            sourceValues.put("category", category);
+            sourceValues.put("source", source);
+            db.insertWithOnConflict("library_sources", null, sourceValues, SQLiteDatabase.CONFLICT_REPLACE);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
 
-    public synchronized ArrayList<MediaLibrary.Item> get(String category) {
+    public synchronized ArrayList<MediaLibrary.Item> get(String category, String source) {
         ArrayList<MediaLibrary.Item> items = new ArrayList<MediaLibrary.Item>();
-        Cursor c = getReadableDatabase().query("media", new String[] {"name", "uri"},
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor sourceCursor = db.query("library_sources", new String[] {"source"},
+                "category=?", new String[] {category}, null, null, null);
+        try {
+            if (!sourceCursor.moveToFirst() || !source.equals(sourceCursor.getString(0))) return items;
+        } finally { sourceCursor.close(); }
+        Cursor c = db.query("media", new String[] {"name", "uri"},
                 "category=?", new String[] {category}, null, null, "name COLLATE NOCASE ASC");
         try {
             while (c.moveToNext()) items.add(new MediaLibrary.Item(c.getString(0), c.getString(1)));
