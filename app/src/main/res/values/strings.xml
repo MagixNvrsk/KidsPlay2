@@ -25,4 +25,7 @@
     <string name="fullscreen">Полноэкранный режим</string>
     <string name="daily_limit">Дневной лимит (минуты, 0 — выключен)</string>
     <string name="pin_locked">Слишком много попыток. Подождите 30 секунд.</string>
-    <string name="time_finished">Время мультфильмов закончилось. На сегодня пора отдохнуть.</string>\n    <string name="autostart">Запускать при включении устройства</string>\n    <string name="open_after_boot">Нажмите, чтобы открыть детский проигрыватель</string>\n</resources>
+    <string name="time_finished">Время мультфильмов закончилось. На сегодня пора отдохнуть.</string>
+    <string name="autostart">Запускать при включении устройства</string>
+    <string name="open_after_boot">Нажмите, чтобы открыть детский проигрыватель</string>
+</resources>
