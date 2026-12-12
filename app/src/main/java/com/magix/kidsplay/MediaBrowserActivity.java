@@ -26,12 +26,14 @@ public class MediaBrowserActivity extends Activity {
     private LibraryDatabase database;
     private LinearLayout root;
     private TextView status;
-    private ListView list;\n    private ScreenTimeGuard timeGuard;
+    private ListView list;
+    private ScreenTimeGuard timeGuard;
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
-        super.onCreate(state);\n        timeGuard = new ScreenTimeGuard(this);
+        super.onCreate(state);
+        timeGuard = new ScreenTimeGuard(this);
         category = getIntent().getStringExtra("category");
         if (category == null) category = "video";
         preferenceKey = "folder_" + category;
@@ -42,7 +44,10 @@ public class MediaBrowserActivity extends Activity {
         else chooseFolder();
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }\n    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }\n\n    private void buildScreen() {
+    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
+
+    private void buildScreen() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(12), dp(12), dp(12));
