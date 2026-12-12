@@ -22,6 +22,7 @@ public class MediaBrowserActivity extends Activity {
     private String category;
     private String preferenceKey;
     private String folder;
+    private boolean parentMode;
     private ArrayList<MediaLibrary.Item> items = new ArrayList<MediaLibrary.Item>();
     private LibraryDatabase database;
     private LinearLayout root;
@@ -34,6 +35,7 @@ public class MediaBrowserActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         timeGuard = new ScreenTimeGuard(this);
+        parentMode = getIntent().getBooleanExtra("parent_mode", false);
         category = getIntent().getStringExtra("category");
         if (category == null) category = "video";
         preferenceKey = "folder_" + category;
@@ -41,7 +43,8 @@ public class MediaBrowserActivity extends Activity {
         folder = getPreferences(MODE_PRIVATE).getString(preferenceKey, "");
         buildScreen();
         if (folder.length() > 0) loadLibrary(false);
-        else chooseFolder();
+        else if (parentMode) chooseFolder();
+        else { android.widget.Toast.makeText(this, R.string.folder_not_configured, android.widget.Toast.LENGTH_LONG).show(); finish(); }
     }
 
     protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
@@ -57,18 +60,20 @@ public class MediaBrowserActivity extends Activity {
         title.setText("video".equals(category) ? R.string.video : ("music".equals(category) ? R.string.music : R.string.photos));
         title.setTextColor(palette.text); title.setTextSize(26); title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(58)));
-        LinearLayout actions = new LinearLayout(this);
-        Button folderButton = new Button(this); folderButton.setText(R.string.choose_folder);
-        folderButton.setTextSize(18); folderButton.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { chooseFolder(); }
-        });
-        Button refresh = new Button(this); refresh.setText(R.string.refresh_library);
-        refresh.setTextSize(18); refresh.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { loadLibrary(true); }
-        });
-        actions.addView(folderButton, new LinearLayout.LayoutParams(0, dp(58), 1));
-        actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(58), 1));
-        root.addView(actions);
+        if (parentMode) {
+            LinearLayout actions = new LinearLayout(this);
+            Button folderButton = new Button(this); folderButton.setText(R.string.choose_folder);
+            folderButton.setTextSize(18); folderButton.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { chooseFolder(); }
+            });
+            Button refresh = new Button(this); refresh.setText(R.string.refresh_library);
+            refresh.setTextSize(18); refresh.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { loadLibrary(true); }
+            });
+            actions.addView(folderButton, new LinearLayout.LayoutParams(0, dp(58), 1));
+            actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(58), 1));
+            root.addView(actions);
+        }
         status = new TextView(this); status.setTextColor(0xffffffff); status.setTextSize(16);
         root.addView(status, new LinearLayout.LayoutParams(-1, dp(42)));
         list = new ListView(this);
