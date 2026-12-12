@@ -172,9 +172,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             protected Bitmap doInBackground(Void... ignored) {
                 Uri uri = Uri.parse(uris.get(requestedPosition));
                 InputStream boundsStream = null;
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
                 try {
-                    BitmapFactory.Options bounds = new BitmapFactory.Options();
-                    bounds.inJustDecodeBounds = true;
                     boundsStream = getContentResolver().openInputStream(uri);
                     if (boundsStream == null) return null;
                     BitmapFactory.decodeStream(boundsStream, null, bounds);
