@@ -203,7 +203,6 @@ public class ParentSetupActivity extends Activity {
         catch (Exception e) { return new byte[0]; }
         return out;
     }
-}
     private void changePin() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
