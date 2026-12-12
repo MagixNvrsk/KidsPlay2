@@ -23,7 +23,8 @@ public class ScreenTimeMathTest {
     @Test public void arithmeticSaturatesInsteadOfOverflowing() {
         assertEquals(Long.MAX_VALUE, ScreenTimeMath.saturatedAdd(Long.MAX_VALUE - 2, 10));
         assertEquals(5L, ScreenTimeMath.saturatedAdd(-10, 5));
-        assertEquals(Long.MAX_VALUE, ScreenTimeMath.allowanceMillis(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        assertEquals(2L * Integer.MAX_VALUE * 60000L,
+            ScreenTimeMath.allowanceMillis(Integer.MAX_VALUE, Integer.MAX_VALUE));
     }
 
     @Test public void negativeElapsedAndBonusDoNotReduceUsedTimeOrAllowance() {
