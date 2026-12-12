@@ -29,7 +29,10 @@ public final class ScreenTimeGuard {
                             }
                         }).show();
                 }
-            } else handler.postDelayed(this, 1000L);
+            } else {
+                long remaining = ScreenTimeTracker.millisUntilLimit(activity);
+                handler.postDelayed(this, ScreenTimeMath.nextCheckDelayMillis(remaining));
+            }
         }
     };
 
