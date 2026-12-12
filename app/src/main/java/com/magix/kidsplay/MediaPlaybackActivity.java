@@ -92,6 +92,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
 
     protected void onResume() {
         super.onResume();
+        if ("music".equals(category) && playbackService != null) playbackService.stopBackgroundTimeGuard();
         if (timeGuard != null) timeGuard.onResume();
         if (resumeAfterPause && player != null && prepared && !ScreenTimeTracker.isLimitReached(this)) {
             try { player.start(); } catch (Exception ignored) { }
@@ -100,6 +101,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     }
     protected void onPause() {
         if (timeGuard != null) timeGuard.onPause();
+        if ("music".equals(category) && playbackService != null && player != null && prepared) {
+            try { if (player.isPlaying()) playbackService.startBackgroundTimeGuard(); } catch (Exception ignored) { }
+        }
         if (!"music".equals(category) && player != null && prepared) try {
             resumeAfterPause = player.isPlaying();
             if (resumeAfterPause) player.pause();
