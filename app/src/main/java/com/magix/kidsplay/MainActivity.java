@@ -15,6 +15,8 @@ import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private ScreenTimeGuard timeGuard;
+    private String appliedTheme;
+    private boolean appliedImmersive;
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -23,7 +25,9 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         timeGuard = new ScreenTimeGuard(this);
-        if (getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true)) {
+        appliedTheme = ThemeManager.current(this);
+        appliedImmersive = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true);
+        if (appliedImmersive) {
             getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
                     android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         }
@@ -61,7 +65,13 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        if (timeGuard != null) timeGuard.onResume();
+        String theme = ThemeManager.current(this);
+        boolean immersive = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true);
+        if (!theme.equals(appliedTheme) || immersive != appliedImmersive) recreate();
+    }
     protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
 
     private void addTile(LinearLayout root, int label, int color, final String category) {
