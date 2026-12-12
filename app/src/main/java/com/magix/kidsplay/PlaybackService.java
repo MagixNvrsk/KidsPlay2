@@ -63,7 +63,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             if (ScreenTimeTracker.isLimitReached(PlaybackService.this)) {
                 stopPlayback();
             } else {
-                backgroundTimeHandler.postDelayed(this, 1000L);
+                long remaining = ScreenTimeTracker.millisUntilLimit(PlaybackService.this);
+                backgroundTimeHandler.postDelayed(this, ScreenTimeMath.nextCheckDelayMillis(remaining));
             }
         }
     };
