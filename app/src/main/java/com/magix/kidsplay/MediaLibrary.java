@@ -40,6 +40,7 @@ public final class MediaLibrary {
         boolean complete = true;
         boolean cancelled;
         int visited;
+        final ScanGuard guard = new ScanGuard();
     }
 
     private MediaLibrary() {}
@@ -75,7 +76,7 @@ public final class MediaLibrary {
                     }
                 }
             } else {
-                scanFile(new File(source), category, result, listener, state);
+                scanFile(new File(source), category, result, listener, state, 0);
             }
         } catch (SecurityException denied) {
             state.complete = false;
@@ -116,7 +117,7 @@ public final class MediaLibrary {
     }
 
     private static void scanFile(File file, String category, ArrayList<Item> out,
-                                 ScanListener listener, ScanState state) {
+                                 ScanListener listener, ScanState state, int depth) {
         if (cancelled(listener)) {
             state.cancelled = true;
             return;
@@ -128,6 +129,12 @@ public final class MediaLibrary {
         state.visited++;
         try {
             if (file.isDirectory()) {
+                if (!ScanGuard.isDepthAllowed(depth)) {
+                    state.complete = false;
+                    return;
+                }
+                String canonicalPath = file.getCanonicalPath();
+                if (!state.guard.markDirectoryVisited("file:" + canonicalPath)) return;
                 File[] children = file.listFiles();
                 if (children == null) {
                     state.complete = false;
@@ -138,13 +145,13 @@ public final class MediaLibrary {
                         state.cancelled = true;
                         return;
                     }
-                    scanFile(child, category, out, listener, state);
+                    scanFile(child, category, out, listener, state, depth + 1);
                     if (!state.complete || state.cancelled) return;
                 }
             } else if (accepted(file.getName(), category)) {
                 out.add(new Item(file.getName(), Uri.fromFile(file).toString()));
             }
-        } catch (SecurityException denied) {
+        } catch (Exception failure) {
             state.complete = false;
         }
         report(listener, state.visited, out.size());
@@ -167,10 +174,11 @@ public final class MediaLibrary {
             state.cancelled = true;
             return;
         }
-        if (depth > 32) {
+        if (!ScanGuard.isDepthAllowed(depth)) {
             state.complete = false;
             return;
         }
+        if (!state.guard.markDirectoryVisited("saf:" + documentId)) return;
         Cursor cursor = null;
         try {
             Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
@@ -199,12 +207,13 @@ public final class MediaLibrary {
                 report(listener, state.visited, out.size());
             }
             if (cancelled(listener)) state.cancelled = true;
-        } catch (SecurityException denied) {
-            state.complete = false;
         } catch (Exception failure) {
             state.complete = false;
         } finally {
-            if (cursor != null) cursor.close();
+            if (cursor != null) {
+                try { cursor.close(); }
+                catch (Exception closeFailure) { state.complete = false; }
+            }
         }
     }
 
