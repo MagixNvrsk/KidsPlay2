@@ -57,13 +57,28 @@ public class ParentSetupActivity extends Activity {
     }
 
     private void showPinEntry() {
+        final android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        long lockUntil = prefs.getLong("pin_lock_until", 0L);
+        if (System.currentTimeMillis() < lockUntil) {
+            Toast.makeText(this, R.string.pin_locked, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         final EditText pin = pinField("PIN");
         new AlertDialog.Builder(this).setTitle(R.string.parent_mode).setView(pin)
             .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
                 String value = pin.getText().toString();
-                android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-                if (value.length() == 4 && hash(value, unhex(prefs.getString(SALT, ""))).equals(prefs.getString(HASH, ""))) showSettings();
-                else { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); finish(); }
+                if (value.length() == 4 && hash(value, unhex(prefs.getString(SALT, ""))).equals(prefs.getString(HASH, ""))) {
+                    prefs.edit().putInt("pin_failures", 0).putLong("pin_lock_until", 0L).commit();
+                    showSettings();
+                } else {
+                    int failures = prefs.getInt("pin_failures", 0) + 1;
+                    android.content.SharedPreferences.Editor edit = prefs.edit().putInt("pin_failures", failures);
+                    if (failures >= 5) edit.putInt("pin_failures", 0).putLong("pin_lock_until", System.currentTimeMillis() + 30000L);
+                    edit.commit();
+                    Toast.makeText(this, failures >= 5 ? R.string.pin_locked : R.string.pin_mismatch, Toast.LENGTH_LONG).show();
+                    finish();
+                }
             }).setNegativeButton(R.string.cancel, (dialog, which) -> finish()).show();
     }
 
