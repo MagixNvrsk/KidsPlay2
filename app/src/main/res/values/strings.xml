@@ -22,4 +22,6 @@
     <string name="pin_confirm">Повторите PIN</string>
     <string name="pin_mismatch">PIN-коды не совпадают</string>
     <string name="pin_saved">PIN сохранён</string>
+    <string name="fullscreen">Полноэкранный режим</string>
+    <string name="daily_limit">Дневной лимит (минуты, 0 — выключен)</string>
 </resources>
