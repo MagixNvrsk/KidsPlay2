@@ -39,4 +39,7 @@
     <string name="slideshow_interval">Slideshow interval</string>
     <string name="seconds_value">%1$d sec</string>
     <string name="photo_load_failed">Could not open photos in the selected folder.</string>
+    <string name="change_pin">Change PIN</string>
+    <string name="new_pin">New PIN (4 digits)</string>
+    <string name="pin_changed">PIN changed successfully</string>
 </resources>

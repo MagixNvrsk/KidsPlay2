@@ -39,4 +39,7 @@
     <string name="slideshow_interval">Интервал слайдшоу</string>
     <string name="seconds_value">%1$d сек.</string>
     <string name="photo_load_failed">Не удалось открыть фотографии в выбранной папке.</string>
+    <string name="change_pin">Изменить PIN</string>
+    <string name="new_pin">Новый PIN (4 цифры)</string>
+    <string name="pin_changed">PIN успешно изменён</string>
 </resources>
