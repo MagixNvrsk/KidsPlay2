@@ -35,7 +35,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private ScreenTimeGuard timeGuard;
     private AudioManager audioManager;
     private boolean resumeOnFocus = false;
+    private boolean resumeAfterPause = false;
     private final Runnable hideControlsTask = new Runnable() { public void run() { hideControls(); } };
+    private final Runnable finishHideControlsTask = new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } };
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -52,10 +54,20 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         openCurrent();
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        if (timeGuard != null) timeGuard.onResume();
+        if (resumeAfterPause && player != null && prepared && !ScreenTimeTracker.isLimitReached(this)) {
+            try { player.start(); } catch (Exception ignored) { }
+        }
+        resumeAfterPause = false;
+    }
     protected void onPause() {
         if (timeGuard != null) timeGuard.onPause();
-        if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { }
+        if (player != null && prepared) try {
+            resumeAfterPause = player.isPlaying();
+            if (resumeAfterPause) player.pause();
+        } catch (Exception ignored) { }
         super.onPause();
     }
 
@@ -162,7 +174,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
                 if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS) {
                     resumeOnFocus = player.isPlaying(); if (resumeOnFocus) player.pause();
                 } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
-                    if (resumeOnFocus) player.start(); resumeOnFocus = false;
+                    player.setVolume(1.0f, 1.0f); if (resumeOnFocus) player.start(); resumeOnFocus = false;
                 } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) player.setVolume(0.2f, 0.2f);
             } catch (Exception ignored) { }
         }
@@ -171,6 +183,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private void showControls() {
         if (controls == null) return;
         handler.removeCallbacks(hideControlsTask);
+        handler.removeCallbacks(finishHideControlsTask);
         controls.setVisibility(View.VISIBLE); controls.clearAnimation();
         AlphaAnimation fade = new AlphaAnimation(0.0f, 1.0f); fade.setDuration(220L); controls.startAnimation(fade);
         handler.postDelayed(hideControlsTask, 4000L);
@@ -178,9 +191,10 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
 
     private void hideControls() {
         if (controls == null) return;
+        handler.removeCallbacks(finishHideControlsTask);
         AlphaAnimation fade = new AlphaAnimation(1.0f, 0.0f); fade.setDuration(220L); fade.setFillAfter(true);
         controls.startAnimation(fade);
-        handler.postDelayed(new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } }, 230L);
+        handler.postDelayed(finishHideControlsTask, 230L);
     }
     public void surfaceCreated(SurfaceHolder holder) {
         if ("video".equals(category) && player != null) {
