@@ -129,6 +129,9 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         index = ((requested % uris.size()) + uris.size()) % uris.size();
         if (!restorePending) pendingSeekPosition = 0;
         consecutiveFailures = 0;
+        // Release the previous track before persisting the new index; otherwise
+        // its playback position could be stored against the next track.
+        releasePlayer();
         persistState();
         openWithFallback(0);
     }
