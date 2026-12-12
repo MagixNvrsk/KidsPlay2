@@ -69,5 +69,4 @@ jobs:
           name: kidsplay-decompiled
           path: recovery-output/
           if-no-files-found: error
-          if-no-files-found: error
           retention-days: 30
