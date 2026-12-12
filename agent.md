@@ -12,7 +12,7 @@
 
 Одна сборка для всего диапазона без мульти-APK.
 
-Из-за minSdk 13 приложение пишется на Java (современный Kotlin требует minSdk 14, современные версии AndroidX — от 21). Обязательные системные API, у которых есть современная замена, использовать в 2 вариантах: Environment.getExternalStorageDirectory для API < 29 и Storage Access Framework (ACTION\_OPEN\_DOCUMENT\_TREE) для API ≥ 29.
+Из-за minSdk 13 приложение пишется на Java (современный Kotlin требует minSdk 14, современные версии AndroidX — от 21). Обязательные системные API, у которых есть современная замена, использовать в 2 вариантах: Environment.getExternalStorageDirectory для API < 29 и Storage Access Framework (ACTION\_OPEN\_DOCUMENT\_TREE) для API ≥ 21; на API 13–20 — ручной путь к папке.
 
 Поддержку API 13 вести через ветвление по Build.VERSION.SDK\_INT; функция автозапуска на Android 10+ реализуется через RECEIVE\_BOOT\_COMPLETED (ограничения «значок-квикс» не блокируют фоновый старт активности при загрузке устройства).
 
