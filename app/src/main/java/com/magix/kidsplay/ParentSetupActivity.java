@@ -51,9 +51,10 @@ public class ParentSetupActivity extends Activity {
             .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
                 String a = first.getText().toString(), b = second.getText().toString();
                 if (a.length() != 4 || !a.equals(b)) { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); showPinCreation(); return; }
-                byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+                byte[] salt = PinSecurity.newSalt();
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(SALT, hex(salt)).putString(HASH, hash(a, salt)).commit();
+                    .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
+                    .putString("pin_hash_algorithm", PinSecurity.ALGORITHM).commit();
                 showSettings();
             }).setNegativeButton(R.string.cancel, (dialog, which) -> finish()).show();
     }
@@ -70,8 +71,21 @@ public class ParentSetupActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.parent_mode).setView(pin)
             .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
                 String value = pin.getText().toString();
-                if (value.length() == 4 && hash(value, unhex(prefs.getString(SALT, ""))).equals(prefs.getString(HASH, ""))) {
-                    prefs.edit().putInt("pin_failures", 0).putLong("pin_lock_until", 0L).commit();
+                String storedHash = prefs.getString(HASH, "");
+                byte[] storedSalt = unhex(prefs.getString(SALT, ""));
+                String algorithm = prefs.getString("pin_hash_algorithm", "sha256");
+                boolean valid = value.length() == 4 && PinSecurity.verify(value, storedSalt, storedHash,
+                    PinSecurity.ALGORITHM.equals(algorithm));
+                if (valid) {
+                    android.content.SharedPreferences.Editor success = prefs.edit()
+                        .putInt("pin_failures", 0).putLong("pin_lock_until", 0L);
+                    if (!PinSecurity.ALGORITHM.equals(algorithm)) {
+                        byte[] upgradedSalt = PinSecurity.newSalt();
+                        success.putString(SALT, hex(upgradedSalt))
+                            .putString(HASH, PinSecurity.hashPin(value, upgradedSalt))
+                            .putString("pin_hash_algorithm", PinSecurity.ALGORITHM);
+                    }
+                    success.commit();
                     showSettings();
                 } else {
                     int failures = prefs.getInt("pin_failures", 0) + 1;
@@ -183,14 +197,6 @@ public class ParentSetupActivity extends Activity {
         root.addView(b, new LinearLayout.LayoutParams(-1, dp(60)));
     }
 
-    private static String hash(String pin, byte[] salt) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update(salt);
-            byte[] result = digest.digest(pin.getBytes("UTF-8"));
-            return hex(result);
-        } catch (Exception e) { return ""; }
-    }
     private static String hex(byte[] data) {
         StringBuilder out = new StringBuilder();
         for (byte b : data) out.append(String.format("%02x", b & 255));
@@ -222,7 +228,8 @@ public class ParentSetupActivity extends Activity {
                 byte[] salt = new byte[16];
                 new SecureRandom().nextBytes(salt);
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(SALT, hex(salt)).putString(HASH, hash(a, salt))
+                    .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
+                    .putString("pin_hash_algorithm", PinSecurity.ALGORITHM)
                     .putInt("pin_failures", 0).putLong("pin_lock_until", 0L).commit();
                 Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
             }).setNegativeButton(R.string.cancel, null).show();
