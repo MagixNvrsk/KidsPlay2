@@ -6,7 +6,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.DocumentsContract;
-import android.provider.MediaStore;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,6 +13,11 @@ import java.util.Comparator;
 import java.util.Locale;
 
 public final class MediaLibrary {
+    public interface ScanListener {
+        boolean isCancelled();
+        void onProgress(int visited, int found);
+    }
+
     public static final class Item {
         public final String name;
         public final String uri;
@@ -23,42 +27,64 @@ public final class MediaLibrary {
     private MediaLibrary() {}
 
     public static ArrayList<Item> scan(Context context, String category, String source) {
+        return scan(context, category, source, null);
+    }
+
+    public static ArrayList<Item> scan(Context context, String category, String source, ScanListener listener) {
         ArrayList<Item> result = new ArrayList<Item>();
-        if (source == null || source.length() == 0) return result;
+        if (source == null || source.length() == 0 || cancelled(listener)) return result;
         if (source.startsWith("content://") && Build.VERSION.SDK_INT >= 19) {
-            scanTree(context, category, Uri.parse(source), result);
+            scanTree(context, category, Uri.parse(source), result, listener);
         } else {
-            scanFile(new File(source), category, result);
+            scanFile(new File(source), category, result, listener, new int[] {0});
         }
-        Collections.sort(result, new Comparator<Item>() {
-            public int compare(Item a, Item b) {
-                return a.name.toLowerCase(Locale.US).compareTo(b.name.toLowerCase(Locale.US));
-            }
-        });
+        if (!cancelled(listener)) {
+            Collections.sort(result, new Comparator<Item>() {
+                public int compare(Item a, Item b) {
+                    return a.name.toLowerCase(Locale.US).compareTo(b.name.toLowerCase(Locale.US));
+                }
+            });
+        }
         return result;
     }
 
-    private static void scanFile(File file, String category, ArrayList<Item> out) {
-        if (file == null || !file.exists() || !file.canRead()) return;
+    private static boolean cancelled(ScanListener listener) {
+        return listener != null && listener.isCancelled();
+    }
+
+    private static void report(ScanListener listener, int visited, int found) {
+        if (listener != null && (visited == 1 || visited % 32 == 0)) listener.onProgress(visited, found);
+    }
+
+    private static void scanFile(File file, String category, ArrayList<Item> out,
+                                 ScanListener listener, int[] visited) {
+        if (cancelled(listener) || file == null || !file.exists() || !file.canRead()) return;
+        visited[0]++;
         if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children == null) return;
-            for (File child : children) scanFile(child, category, out);
+            for (File child : children) {
+                if (cancelled(listener)) return;
+                scanFile(child, category, out, listener, visited);
+            }
         } else if (accepted(file.getName(), category)) {
             out.add(new Item(file.getName(), Uri.fromFile(file).toString()));
         }
+        report(listener, visited[0], out.size());
     }
 
-    private static void scanTree(Context context, String category, Uri tree, ArrayList<Item> out) {
+    private static void scanTree(Context context, String category, Uri tree,
+                                 ArrayList<Item> out, ScanListener listener) {
         try {
             String rootId = DocumentsContract.getTreeDocumentId(tree);
-            scanDocument(context.getContentResolver(), tree, rootId, category, out, 0);
+            scanDocument(context.getContentResolver(), tree, rootId, category, out, 0, listener, new int[] {0});
         } catch (Exception ignored) { }
     }
 
     private static void scanDocument(ContentResolver resolver, Uri tree, String documentId,
-                                     String category, ArrayList<Item> out, int depth) {
-        if (depth > 32) return;
+                                     String category, ArrayList<Item> out, int depth,
+                                     ScanListener listener, int[] visited) {
+        if (depth > 32 || cancelled(listener)) return;
         Cursor cursor = null;
         try {
             Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
@@ -69,16 +95,18 @@ public final class MediaLibrary {
             };
             cursor = resolver.query(childrenUri, projection, null, null, null);
             if (cursor == null) return;
-            while (cursor.moveToNext()) {
+            while (!cancelled(listener) && cursor.moveToNext()) {
+                visited[0]++;
                 String id = cursor.getString(0);
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    scanDocument(resolver, tree, id, category, out, depth + 1);
+                    scanDocument(resolver, tree, id, category, out, depth + 1, listener, visited);
                 } else if (name != null && accepted(name, category)) {
                     Uri itemUri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                     out.add(new Item(name, itemUri.toString()));
                 }
+                report(listener, visited[0], out.size());
             }
         } catch (Exception ignored) {
         } finally {
