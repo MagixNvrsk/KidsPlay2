@@ -171,7 +171,7 @@ public class MediaBrowserActivity extends Activity {
     private void loadLibrary(boolean rescan) {
         if (folder.length() == 0) { chooseFolder(); return; }
         if (!rescan) {
-            items = database.get(category);
+            items = database.get(category, folder);
             if (items.size() > 0) {
                 showItems();
                 return;
@@ -204,7 +204,7 @@ public class MediaBrowserActivity extends Activity {
                     }
                 });
             if (!isCancelled() && scanned.complete && !scanned.cancelled) {
-                database.replace(category, scanned.items);
+                database.replace(category, folder, scanned.items);
             }
             return scanned;
         }
@@ -222,7 +222,7 @@ public class MediaBrowserActivity extends Activity {
                 items = result.items;
                 showItems();
             } else {
-                items = database.get(category);
+                items = database.get(category, folder);
                 showItems();
                 status.setText(R.string.scan_incomplete);
             }
