@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
 import java.util.ArrayList;
 
 public class PlaybackService extends Service implements MediaPlayer.OnPreparedListener,
@@ -33,6 +34,16 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private boolean prepared;
     private boolean resumeOnFocus;
     private int consecutiveFailures;
+    private final Handler backgroundTimeHandler = new Handler();
+    private final Runnable backgroundTimeCheck = new Runnable() {
+        public void run() {
+            if (ScreenTimeTracker.isLimitReached(PlaybackService.this)) {
+                stopPlayback();
+            } else {
+                backgroundTimeHandler.postDelayed(this, 1000L);
+            }
+        }
+    };
 
     public final class LocalBinder extends Binder {
         public PlaybackService getService() { return PlaybackService.this; }
@@ -52,6 +63,19 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public IBinder onBind(Intent intent) { return binder; }
 
     public void setListener(Listener value) { listener = value; }
+
+    public void startBackgroundTimeGuard() {
+        backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
+        if (player != null && prepared) {
+            if (ScreenTimeTracker.start(this)) backgroundTimeHandler.postDelayed(backgroundTimeCheck, 1000L);
+            else stopPlayback();
+        }
+    }
+
+    public void stopBackgroundTimeGuard() {
+        backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
+        ScreenTimeTracker.stop(this);
+    }
 
     public boolean hasQueue() { return !uris.isEmpty(); }
     public int getPosition() { return index; }
@@ -147,6 +171,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     }
 
     public void stopPlayback() {
+        stopBackgroundTimeGuard();
         releasePlayer();
         uris.clear(); names.clear();
         stopForegroundCompat();
@@ -215,6 +240,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     }
 
     public void onDestroy() {
+        stopBackgroundTimeGuard();
         releasePlayer();
         stopForegroundCompat();
         super.onDestroy();
