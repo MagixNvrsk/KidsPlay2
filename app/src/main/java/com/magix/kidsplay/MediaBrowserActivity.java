@@ -93,7 +93,7 @@ public class MediaBrowserActivity extends Activity {
     }
 
     private void chooseFolder() {
-        if (Build.VERSION.SDK_INT >= 19) {
+        if (Build.VERSION.SDK_INT >= 21) {
             try {
                 Intent intent = new Intent("android.intent.action.OPEN_DOCUMENT_TREE");
                 startActivityForResult(intent, PICK_TREE);
