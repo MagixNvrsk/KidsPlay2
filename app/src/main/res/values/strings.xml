@@ -36,4 +36,6 @@
     <string name="reset_today">Сбросить лимит за сегодня</string>
     <string name="reset_today_confirm">Обнулить использованное и дополнительное время за сегодня?</string>
     <string name="limit_reset">Лимит на сегодня сброшен</string>
+    <string name="slideshow_interval">Интервал слайдшоу</string>
+    <string name="seconds_value">%1$d сек.</string>
 </resources>
