@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KidsPlay</string>
-    <string name="video">Видео</string>
+    <string name="video">Мультфильмы</string>
     <string name="music">Музыка</string>
     <string name="photos">Фото</string>
     <string name="parent_mode">Родителям</string>
