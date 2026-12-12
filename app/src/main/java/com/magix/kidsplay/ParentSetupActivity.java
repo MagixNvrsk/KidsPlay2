@@ -15,8 +15,6 @@ import android.widget.RadioGroup;
 import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 
 public class ParentSetupActivity extends Activity {
     private static final String PREFS = "kidsplay_parent";
@@ -225,8 +223,7 @@ public class ParentSetupActivity extends Activity {
                     Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
                     return;
                 }
-                byte[] salt = new byte[16];
-                new SecureRandom().nextBytes(salt);
+                byte[] salt = PinSecurity.newSalt();
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
                     .putString("pin_hash_algorithm", PinSecurity.ALGORITHM)
