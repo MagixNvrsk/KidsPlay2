@@ -11,14 +11,14 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity {\n    private ScreenTimeGuard timeGuard;
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     @Override
     public void onCreate(Bundle state) {
-        super.onCreate(state);
+        super.onCreate(state);\n        timeGuard = new ScreenTimeGuard(this);
         if (getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true)) {
             getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
                     android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void addTile(LinearLayout root, int label, int color, final String category) {
+    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }\n    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }\n\n    private void addTile(LinearLayout root, int label, int color, final String category) {
         Button tile = new Button(this);
         tile.setText(getString(label));
         tile.setTextSize(26);
