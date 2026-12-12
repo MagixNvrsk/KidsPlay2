@@ -121,6 +121,24 @@ public class ParentSetupActivity extends Activity {
         root.addView(bonusLabel);
         final SeekBar bonus = new SeekBar(this); bonus.setMax(72); bonus.setProgress(0);
         root.addView(bonus);
+        TextView slideshowLabel = new TextView(this);
+        slideshowLabel.setTextColor(0xffffffff);
+        slideshowLabel.setText(R.string.slideshow_interval);
+        root.addView(slideshowLabel);
+        final RadioGroup slideshowIntervals = new RadioGroup(this);
+        slideshowIntervals.setOrientation(RadioGroup.HORIZONTAL);
+        int savedInterval = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("slideshow_interval_seconds", 5);
+        int[] intervalValues = new int[] {3, 5, 10, 15};
+        for (int seconds : intervalValues) {
+            RadioButton option = new RadioButton(this);
+            option.setId(seconds);
+            option.setText(getString(R.string.seconds_value, seconds));
+            option.setTextColor(0xffffffff);
+            slideshowIntervals.addView(option);
+        }
+        if (savedInterval != 3 && savedInterval != 5 && savedInterval != 10 && savedInterval != 15) savedInterval = 5;
+        slideshowIntervals.check(savedInterval);
+        root.addView(slideshowIntervals);
         bonus.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 bonusLabel.setText(getString(R.string.bonus_time, progress * 5));
@@ -143,7 +161,7 @@ public class ParentSetupActivity extends Activity {
         root.addView(resetToday, new LinearLayout.LayoutParams(-1, dp(54)));
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", Math.min(360, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5)).commit();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", Math.min(360, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5)).putInt("slideshow_interval_seconds", slideshowIntervals.getCheckedRadioButtonId()).commit();
             Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
             finish();
         });
