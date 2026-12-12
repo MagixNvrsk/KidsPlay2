@@ -36,4 +36,6 @@
     <string name="reset_today">Reset today’s limit</string>
     <string name="reset_today_confirm">Reset today’s used and bonus time?</string>
     <string name="limit_reset">Today’s limit was reset</string>
+    <string name="slideshow_interval">Slideshow interval</string>
+    <string name="seconds_value">%1$d sec</string>
 </resources>

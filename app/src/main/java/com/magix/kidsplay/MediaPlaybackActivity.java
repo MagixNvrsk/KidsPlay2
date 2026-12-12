@@ -36,6 +36,8 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private AudioManager audioManager;
     private boolean resumeOnFocus = false;
     private boolean resumeAfterPause = false;
+    private float touchDownX;
+    private float touchDownY;
     private final Runnable hideControlsTask = new Runnable() { public void run() { hideControls(); } };
     private final Runnable finishHideControlsTask = new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } };
 
@@ -105,7 +107,25 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         Button back = button(R.string.back); back.setOnClickListener(v -> finish()); controls.addView(back);
         root.addView(controls, new LinearLayout.LayoutParams(-1, dp(64)));
         root.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
-        image.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
+        image.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                touchDownX = event.getX();
+                touchDownY = event.getY();
+                showControls();
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                float dx = event.getX() - touchDownX;
+                float dy = event.getY() - touchDownY;
+                if (Math.abs(dx) >= dp(60) && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    move(dx < 0 ? 1 : -1);
+                } else {
+                    showControls();
+                }
+                return true;
+            }
+            return true;
+        });
         title.setOnClickListener(v -> showControls());
         setContentView(root);
         showControls();
@@ -154,11 +174,17 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         showControls();
         slideshow = !slideshow;
         handler.removeCallbacks(slideTask);
-        if (slideshow) handler.postDelayed(slideTask, 5000);
+        if (slideshow) handler.postDelayed(slideTask, slideshowIntervalMs());
     }
     private Runnable slideTask = new Runnable() {
-        public void run() { if (slideshow) { move(1); handler.postDelayed(this, 5000); } }
+        public void run() { if (slideshow) { move(1); handler.postDelayed(this, slideshowIntervalMs()); } }
     };
+
+    private long slideshowIntervalMs() {
+        int seconds = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getInt("slideshow_interval_seconds", 5);
+        if (seconds != 3 && seconds != 5 && seconds != 10 && seconds != 15) seconds = 5;
+        return seconds * 1000L;
+    }
 
     private void releasePlayer() {
         if (audioManager != null) try { audioManager.abandonAudioFocus(audioFocusListener); } catch (Exception ignored) { }
