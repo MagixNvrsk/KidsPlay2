@@ -5,4 +5,24 @@
     <string name="music">Music</string>
     <string name="photos">Photos</string>
     <string name="parent_mode">Parents</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="refresh_library">Refresh</string>
+    <string name="folder_path">Folder path</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="scanning">Scanning…</string>
+    <string name="files_found">Files found: %1$d</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="play_pause">Play / Pause</string>
+    <string name="slideshow">Slideshow</string>
+    <string name="pin_setup_title">Parent PIN</string>
+    <string name="pin_setup_message">Create a four-digit PIN</string>
+    <string name="pin_confirm">Repeat PIN</string>
+    <string name="pin_mismatch">PINs do not match</string>
+    <string name="pin_saved">PIN saved</string>
+    <string name="fullscreen">Fullscreen mode</string>
+    <string name="daily_limit">Daily limit (minutes, 0 — off)</string>
+    <string name="pin_locked">Too many attempts. Wait 30 seconds.</string>
 </resources>
