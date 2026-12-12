@@ -23,7 +23,7 @@ public final class ScreenTimeTracker {
     private static void resetIfNewDay(SharedPreferences p) {
         String day = today();
         if (!day.equals(p.getString("screen_day", ""))) {
-            p.edit().putString("screen_day", day).putLong("spent_today_ms", 0L).commit();
+            p.edit().putString("screen_day", day).putLong("spent_today_ms", 0L).putInt("bonus_minutes_today", 0).commit();
             if (startedAt != 0L) startedAt = SystemClock.elapsedRealtime();
         }
     }
@@ -31,8 +31,10 @@ public final class ScreenTimeTracker {
     public static synchronized boolean start(Context context) {
         SharedPreferences p = prefs(context);
         resetIfNewDay(p);
-        int limit = p.getInt("daily_limit", 0) + p.getInt("bonus_minutes_today", 0);
-        if (limit > 0 && p.getLong("spent_today_ms", 0L) >= limit * 60000L) return false;
+        int limit = p.getInt("daily_limit", 0);
+        if (limit <= 0) { startedAt = SystemClock.elapsedRealtime(); return true; }
+        limit += p.getInt("bonus_minutes_today", 0);
+        if (p.getLong("spent_today_ms", 0L) >= limit * 60000L) return false;
         startedAt = SystemClock.elapsedRealtime();
         return true;
     }
@@ -49,8 +51,9 @@ public final class ScreenTimeTracker {
     public static synchronized boolean isLimitReached(Context context) {
         SharedPreferences p = prefs(context);
         resetIfNewDay(p);
-        int limit = p.getInt("daily_limit", 0) + p.getInt("bonus_minutes_today", 0);
+        int limit = p.getInt("daily_limit", 0);
         if (limit <= 0) return false;
+        limit += p.getInt("bonus_minutes_today", 0);
         long elapsed = startedAt == 0L ? 0L : Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
         return p.getLong("spent_today_ms", 0L) + elapsed >= limit * 60000L;
     }
