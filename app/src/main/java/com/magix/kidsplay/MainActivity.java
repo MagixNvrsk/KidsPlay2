@@ -14,6 +14,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_FIRST_SETUP = 701;
+    private boolean setupInProgress;
     private ScreenTimeGuard timeGuard;
     private String appliedTheme;
     private boolean appliedImmersive;
@@ -63,10 +65,26 @@ public class MainActivity extends Activity {
         parentParams.topMargin = dp(18);
         root.addView(parents, parentParams);
         setContentView(root);
+        launchFirstSetupIfNeeded();
+    }
+
+    private void launchFirstSetupIfNeeded() {
+        if (getSharedPreferences("kidsplay_parent", MODE_PRIVATE).contains("pin_hash") || setupInProgress) return;
+        setupInProgress = true;
+        startActivityForResult(new Intent(this, ParentSetupActivity.class), REQUEST_FIRST_SETUP);
+    }
+
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_FIRST_SETUP) {
+            setupInProgress = false;
+            launchFirstSetupIfNeeded();
+        }
     }
 
     protected void onResume() {
         super.onResume();
+        launchFirstSetupIfNeeded();
         if (timeGuard != null) timeGuard.onResume();
         String theme = ThemeManager.current(this);
         boolean immersive = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true);
