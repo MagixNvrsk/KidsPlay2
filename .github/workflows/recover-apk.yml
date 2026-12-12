@@ -63,15 +63,11 @@ jobs:
           See jadx.log and APKTool output for additional recovery information.
           EOF
 
-      - name: Package decompilation
-        run: |
-          cd recovery-output
-          zip -qr ../kidsplay-decompiled.zip .
-
       - name: Upload decompilation artifact
         uses: actions/upload-artifact@v4
         with:
           name: kidsplay-decompiled
-          path: kidsplay-decompiled.zip
+          path: recovery-output/
+          if-no-files-found: error
           if-no-files-found: error
           retention-days: 30
