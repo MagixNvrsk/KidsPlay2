@@ -10,6 +10,8 @@ import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.animation.AlphaAnimation;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -31,12 +33,18 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private boolean slideshow = false;
     private boolean prepared = false;
     private ScreenTimeGuard timeGuard;
+    private AudioManager audioManager;
+    private boolean resumeOnFocus = false;
+    private boolean resumeAfterPause = false;
+    private final Runnable hideControlsTask = new Runnable() { public void run() { hideControls(); } };
+    private final Runnable finishHideControlsTask = new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } };
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
         timeGuard = new ScreenTimeGuard(this);
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         category = getIntent().getStringExtra("category");
         uris = getIntent().getStringArrayListExtra("uris");
         names = getIntent().getStringArrayListExtra("names");
@@ -46,16 +54,26 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         openCurrent();
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        if (timeGuard != null) timeGuard.onResume();
+        if (resumeAfterPause && player != null && prepared && !ScreenTimeTracker.isLimitReached(this)) {
+            try { player.start(); } catch (Exception ignored) { }
+        }
+        resumeAfterPause = false;
+    }
     protected void onPause() {
         if (timeGuard != null) timeGuard.onPause();
-        if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { }
+        if (player != null && prepared) try {
+            resumeAfterPause = player.isPlaying();
+            if (resumeAfterPause) player.pause();
+        } catch (Exception ignored) { }
         super.onPause();
     }
 
     private void buildPlayer() {
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xff000000);
+        root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(ThemeManager.palette(this).background);
         title = new TextView(this); title.setTextColor(0xffffffff); title.setTextSize(18); title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(48)));
         surface = new SurfaceView(this); surface.getHolder().addCallback(this);
@@ -66,12 +84,16 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         Button next = button(R.string.next); next.setOnClickListener(v -> move(1)); controls.addView(next);
         Button back = button(R.string.back); back.setOnClickListener(v -> finish()); controls.addView(back);
         root.addView(controls, new LinearLayout.LayoutParams(-1, dp(64)));
+        root.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
+        surface.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
+        title.setOnClickListener(v -> showControls());
         setContentView(root);
+        showControls();
     }
 
     private void buildPhoto() {
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xff000000);
+        root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(ThemeManager.palette(this).background);
         title = new TextView(this); title.setTextColor(0xffffffff); title.setTextSize(18); title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(48)));
         image = new ImageView(this); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -82,7 +104,11 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         Button next = button(R.string.next); next.setOnClickListener(v -> move(1)); controls.addView(next);
         Button back = button(R.string.back); back.setOnClickListener(v -> finish()); controls.addView(back);
         root.addView(controls, new LinearLayout.LayoutParams(-1, dp(64)));
+        root.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
+        image.setOnTouchListener((v, event) -> { if (event.getAction() == MotionEvent.ACTION_DOWN) showControls(); return true; });
+        title.setOnClickListener(v -> showControls());
         setContentView(root);
+        showControls();
     }
 
     private Button button(int text) {
@@ -105,11 +131,12 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             prepared = false;
             try {
                 player.setAudioStreamType(AudioManager.STREAM_MUSIC);
+                if (audioManager != null) audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
                 if ("video".equals(category)) player.setDisplay(surface.getHolder());
                 Uri uri = Uri.parse(uris.get(position));
                 if ("file".equals(uri.getScheme())) player.setDataSource(uri.getPath());
                 else player.setDataSource(this, uri);
-                player.setOnPreparedListener(mp -> { prepared = true; mp.start(); });
+                player.setOnPreparedListener(mp -> { prepared = true; mp.start(); showControls(); });
                 player.setOnCompletionListener(mp -> move(1));
                 player.setOnErrorListener((mp, what, extra) -> { move(1); return true; });
                 player.prepareAsync();
@@ -117,12 +144,14 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         }
     }
 
-    private void move(int delta) { position = (position + delta + uris.size()) % uris.size(); openCurrent(); }
+    private void move(int delta) { showControls(); position = (position + delta + uris.size()) % uris.size(); openCurrent(); }
     private void togglePlayback() {
+        showControls();
         if (player == null || !prepared) return;
         try { if (player.isPlaying()) player.pause(); else player.start(); } catch (Exception ignored) { }
     }
     private void toggleSlideshow() {
+        showControls();
         slideshow = !slideshow;
         handler.removeCallbacks(slideTask);
         if (slideshow) handler.postDelayed(slideTask, 5000);
@@ -132,10 +161,41 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     };
 
     private void releasePlayer() {
+        if (audioManager != null) try { audioManager.abandonAudioFocus(audioFocusListener); } catch (Exception ignored) { }
         prepared = false;
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
     }
-    protected void onDestroy() { handler.removeCallbacks(slideTask); releasePlayer(); super.onDestroy(); }
+    protected void onDestroy() { handler.removeCallbacks(slideTask); handler.removeCallbacks(hideControlsTask); releasePlayer(); super.onDestroy(); }
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = new AudioManager.OnAudioFocusChangeListener() {
+        public void onAudioFocusChange(int change) {
+            if (player == null || !prepared) return;
+            try {
+                if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS) {
+                    resumeOnFocus = player.isPlaying(); if (resumeOnFocus) player.pause();
+                } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                    player.setVolume(1.0f, 1.0f); if (resumeOnFocus) player.start(); resumeOnFocus = false;
+                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) player.setVolume(0.2f, 0.2f);
+            } catch (Exception ignored) { }
+        }
+    };
+
+    private void showControls() {
+        if (controls == null) return;
+        handler.removeCallbacks(hideControlsTask);
+        handler.removeCallbacks(finishHideControlsTask);
+        controls.setVisibility(View.VISIBLE); controls.clearAnimation();
+        AlphaAnimation fade = new AlphaAnimation(0.0f, 1.0f); fade.setDuration(220L); controls.startAnimation(fade);
+        handler.postDelayed(hideControlsTask, 4000L);
+    }
+
+    private void hideControls() {
+        if (controls == null) return;
+        handler.removeCallbacks(finishHideControlsTask);
+        AlphaAnimation fade = new AlphaAnimation(1.0f, 0.0f); fade.setDuration(220L); fade.setFillAfter(true);
+        controls.startAnimation(fade);
+        handler.postDelayed(finishHideControlsTask, 230L);
+    }
     public void surfaceCreated(SurfaceHolder holder) {
         if ("video".equals(category) && player != null) {
             try { player.setDisplay(holder); } catch (Exception ignored) { }

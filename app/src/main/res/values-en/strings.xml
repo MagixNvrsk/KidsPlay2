@@ -28,4 +28,7 @@
     <string name="time_finished">Screen time is over. Time for a break.</string>
     <string name="autostart">Start when the device turns on</string>
     <string name="open_after_boot">Tap to open the kids player</string>
+    <string name="theme_title">Appearance theme</string>
+    <string name="theme_space">Space and dinosaurs</string>
+    <string name="theme_magic">Princesses and unicorns</string>
 </resources>

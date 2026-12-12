@@ -11,6 +11,8 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.RadioGroup;
+import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.security.MessageDigest;
@@ -85,9 +87,14 @@ public class ParentSetupActivity extends Activity {
     private void showSettings() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        root.setBackgroundColor(0xff101a35);
+        root.setBackgroundColor(ThemeManager.palette(this).background);
         TextView title = new TextView(this); title.setText(R.string.parent_mode); title.setTextColor(0xffffffff); title.setTextSize(26);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(58)));
+        TextView themeLabel = new TextView(this); themeLabel.setText(R.string.theme_title); themeLabel.setTextColor(0xffffffff); themeLabel.setTextSize(18); root.addView(themeLabel);
+        final RadioGroup themes = new RadioGroup(this); themes.setOrientation(RadioGroup.VERTICAL);
+        RadioButton spaceTheme = new RadioButton(this); spaceTheme.setId(1); spaceTheme.setText(R.string.theme_space); spaceTheme.setTextColor(0xffffffff); themes.addView(spaceTheme);
+        RadioButton magicTheme = new RadioButton(this); magicTheme.setId(2); magicTheme.setText(R.string.theme_magic); magicTheme.setTextColor(0xffffffff); themes.addView(magicTheme);
+        themes.check(ThemeManager.isMagic(this) ? 2 : 1); root.addView(themes);
         addFolderButton(root, R.string.video, "video");
         addFolderButton(root, R.string.music, "music");
         addFolderButton(root, R.string.photos, "photos");
@@ -111,7 +118,7 @@ public class ParentSetupActivity extends Activity {
         root.addView(limit);
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).commit();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).commit();
             Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
             finish();
         });

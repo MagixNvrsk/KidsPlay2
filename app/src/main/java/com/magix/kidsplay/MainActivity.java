@@ -7,12 +7,16 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.ScaleAnimation;
+import android.view.animation.Animation;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private ScreenTimeGuard timeGuard;
+    private String appliedTheme;
+    private boolean appliedImmersive;
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -21,7 +25,9 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         timeGuard = new ScreenTimeGuard(this);
-        if (getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true)) {
+        appliedTheme = ThemeManager.current(this);
+        appliedImmersive = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true);
+        if (appliedImmersive) {
             getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
                     android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         }
@@ -29,7 +35,8 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setPadding(dp(20), dp(20), dp(20), dp(20));
-        root.setBackgroundColor(Color.rgb(16, 26, 53));
+        ThemeManager.Palette palette = ThemeManager.palette(this);
+        root.setBackgroundColor(palette.background);
 
         TextView title = new TextView(this);
         title.setText(getString(R.string.app_name));
@@ -39,9 +46,9 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(72)));
 
-        addTile(root, R.string.video, Color.rgb(27, 105, 154), "video");
-        addTile(root, R.string.music, Color.rgb(35, 133, 119), "music");
-        addTile(root, R.string.photos, Color.rgb(111, 77, 151), "photos");
+        addTile(root, R.string.video, palette.primary, "video");
+        addTile(root, R.string.music, palette.secondary, "music");
+        addTile(root, R.string.photos, palette.accent, "photos");
 
         Button parents = new Button(this);
         parents.setText(R.string.parent_mode);
@@ -58,7 +65,13 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        if (timeGuard != null) timeGuard.onResume();
+        String theme = ThemeManager.current(this);
+        boolean immersive = getSharedPreferences("kidsplay_parent", MODE_PRIVATE).getBoolean("immersive", true);
+        if (!theme.equals(appliedTheme) || immersive != appliedImmersive) recreate();
+    }
     protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
 
     private void addTile(LinearLayout root, int label, int color, final String category) {
@@ -70,6 +83,8 @@ public class MainActivity extends Activity {
         tile.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         tile.setBackgroundColor(color);
         tile.setMinHeight(dp(72));
+        ScaleAnimation pulse = new ScaleAnimation(0.985f, 1.0f, 0.985f, 1.0f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
+        pulse.setDuration(1100L); pulse.setRepeatMode(Animation.REVERSE); pulse.setRepeatCount(Animation.INFINITE); tile.startAnimation(pulse);
         tile.setOnClickListener(new View.OnClickListener() {
             public void onClick(View view) {
                 Intent intent = new Intent(MainActivity.this, MediaBrowserActivity.class);
