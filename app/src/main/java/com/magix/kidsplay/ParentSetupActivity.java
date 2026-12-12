@@ -1,0 +1,128 @@
+package com.magix.kidsplay;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+public class ParentSetupActivity extends Activity {
+    private static final String PREFS = "kidsplay_parent";
+    private static final String SALT = "pin_salt";
+    private static final String HASH = "pin_hash";
+    private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).contains(HASH)) showPinEntry();
+        else showPinCreation();
+    }
+
+    private EditText pinField(String hint) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        field.setTextSize(22);
+        return field;
+    }
+
+    private void showPinCreation() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        TextView title = new TextView(this); title.setText(R.string.pin_setup_message); title.setTextSize(20);
+        box.addView(title);
+        final EditText first = pinField("4 цифры"); box.addView(first);
+        final EditText second = pinField(getString(R.string.pin_confirm)); box.addView(second);
+        new AlertDialog.Builder(this).setTitle(R.string.pin_setup_title).setView(box)
+            .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
+                String a = first.getText().toString(), b = second.getText().toString();
+                if (a.length() != 4 || !a.equals(b)) { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); showPinCreation(); return; }
+                byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(SALT, hex(salt)).putString(HASH, hash(a, salt)).commit();
+                showSettings();
+            }).setNegativeButton(R.string.cancel, (dialog, which) -> finish()).show();
+    }
+
+    private void showPinEntry() {
+        final EditText pin = pinField("PIN");
+        new AlertDialog.Builder(this).setTitle(R.string.parent_mode).setView(pin)
+            .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
+                String value = pin.getText().toString();
+                android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                if (value.length() == 4 && hash(value, unhex(prefs.getString(SALT, ""))).equals(prefs.getString(HASH, ""))) showSettings();
+                else { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); finish(); }
+            }).setNegativeButton(R.string.cancel, (dialog, which) -> finish()).show();
+    }
+
+    private void showSettings() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18), dp(18), dp(18), dp(18));
+        root.setBackgroundColor(0xff101a35);
+        TextView title = new TextView(this); title.setText(R.string.parent_mode); title.setTextColor(0xffffffff); title.setTextSize(26);
+        root.addView(title, new LinearLayout.LayoutParams(-1, dp(58)));
+        addFolderButton(root, R.string.video, "video");
+        addFolderButton(root, R.string.music, "music");
+        addFolderButton(root, R.string.photos, "photos");
+        final CheckBox immersive = new CheckBox(this); immersive.setText(R.string.fullscreen);
+        immersive.setTextColor(0xffffffff);
+        immersive.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("immersive", true));
+        immersive.setOnCheckedChangeListener((button, checked) -> getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("immersive", checked).commit());
+        root.addView(immersive);
+        TextView limitLabel = new TextView(this); limitLabel.setTextColor(0xffffffff); limitLabel.setText(R.string.daily_limit);
+        root.addView(limitLabel);
+        final SeekBar limit = new SeekBar(this); limit.setMax(24);
+        limit.setProgress(getSharedPreferences(PREFS, MODE_PRIVATE).getInt("daily_limit", 0) / 15);
+        root.addView(limit);
+        Button save = new Button(this); save.setText(R.string.save);
+        save.setOnClickListener(v -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).commit();
+            Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
+            finish();
+        });
+        root.addView(save, new LinearLayout.LayoutParams(-1, dp(58)));
+        setContentView(root);
+    }
+
+    private void addFolderButton(LinearLayout root, int label, final String category) {
+        Button b = new Button(this); b.setText(getString(R.string.choose_folder) + ": " + getString(label)); b.setTextSize(18);
+        b.setOnClickListener(v -> {
+            android.content.Intent intent = new android.content.Intent(this, MediaBrowserActivity.class);
+            intent.putExtra("category", category); startActivity(intent);
+        });
+        root.addView(b, new LinearLayout.LayoutParams(-1, dp(60)));
+    }
+
+    private static String hash(String pin, byte[] salt) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(salt);
+            byte[] result = digest.digest(pin.getBytes("UTF-8"));
+            return hex(result);
+        } catch (Exception e) { return ""; }
+    }
+    private static String hex(byte[] data) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : data) out.append(String.format("%02x", b & 255));
+        return out.toString();
+    }
+    private static byte[] unhex(String value) {
+        if (value == null || value.length() % 2 != 0) return new byte[0];
+        byte[] out = new byte[value.length()/2];
+        try { for (int i=0;i<out.length;i++) out[i]=(byte)Integer.parseInt(value.substring(i*2,i*2+2),16); }
+        catch (Exception e) { return new byte[0]; }
+        return out;
+    }
+}
