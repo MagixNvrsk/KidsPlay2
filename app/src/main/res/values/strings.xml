@@ -24,4 +24,5 @@
     <string name="pin_saved">PIN сохранён</string>
     <string name="fullscreen">Полноэкранный режим</string>
     <string name="daily_limit">Дневной лимит (минуты, 0 — выключен)</string>
+    <string name="pin_locked">Слишком много попыток. Подождите 30 секунд.</string>
 </resources>
