@@ -36,6 +36,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private MediaPlayer player;
     private PlaybackService playbackService;
     private boolean serviceBound = false;
+    private boolean activityResumed = false;
     private SurfaceView surface;
     private ImageView image;
     private TextView title;
@@ -92,6 +93,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
 
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if ("music".equals(category) && playbackService != null) playbackService.stopBackgroundTimeGuard();
         if (timeGuard != null) timeGuard.onResume();
         if (resumeAfterPause && player != null && prepared && !ScreenTimeTracker.isLimitReached(this)) {
@@ -100,6 +102,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         resumeAfterPause = false;
     }
     protected void onPause() {
+        activityResumed = false;
         if (timeGuard != null) timeGuard.onPause();
         if ("music".equals(category) && playbackService != null && player != null && prepared) {
             try { if (player.isPlaying()) playbackService.startBackgroundTimeGuard(); } catch (Exception ignored) { }
@@ -123,6 +126,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         public void onServiceConnected(ComponentName name, IBinder binder) {
             playbackService = ((PlaybackService.LocalBinder)binder).getService();
             playbackService.setListener(MediaPlaybackActivity.this);
+            if (activityResumed) playbackService.stopBackgroundTimeGuard();
             if (!playbackService.hasQueue()) playbackService.playQueue(uris, names, position);
             else {
                 position = playbackService.getPosition();

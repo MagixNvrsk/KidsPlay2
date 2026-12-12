@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -13,11 +14,19 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
+import org.json.JSONArray;
+import org.json.JSONException;
 import java.util.ArrayList;
 
 public class PlaybackService extends Service implements MediaPlayer.OnPreparedListener,
         MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener,
         AudioManager.OnAudioFocusChangeListener {
+    private static final String STATE_PREFS = "kidsplay_playback_state";
+    private static final String KEY_URIS = "queue_uris";
+    private static final String KEY_NAMES = "queue_names";
+    private static final String KEY_INDEX = "queue_index";
+    private static final String KEY_POSITION = "queue_position";
+
     public interface Listener {
         void onTrackChanged(int index, String name, MediaPlayer player, boolean prepared);
         void onTrackPrepared(MediaPlayer player);
@@ -31,11 +40,24 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private AudioManager audioManager;
     private Listener listener;
     private int index;
+    private int pendingSeekPosition;
+    private boolean restorePending;
     private boolean prepared;
     private boolean resumeOnFocus;
     private int consecutiveFailures;
     private boolean backgroundTimeTracking;
     private final Handler backgroundTimeHandler = new Handler();
+    private final Handler stateHandler = new Handler();
+    private final Runnable savePositionTask = new Runnable() {
+        public void run() {
+            if (player != null && prepared) {
+                try {
+                    if (player.isPlaying()) persistState();
+                } catch (Exception ignored) { }
+                stateHandler.postDelayed(this, 1000L);
+            }
+        }
+    };
     private final Runnable backgroundTimeCheck = new Runnable() {
         public void run() {
             if (ScreenTimeTracker.isLimitReached(PlaybackService.this)) {
@@ -58,7 +80,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(41, buildNotification("Воспроизведение музыки"));
-        return START_NOT_STICKY;
+        if (uris.isEmpty()) restoreSavedQueue();
+        return START_STICKY;
     }
 
     public IBinder onBind(Intent intent) { return binder; }
@@ -89,24 +112,36 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public boolean isPrepared() { return prepared; }
 
     public void playQueue(ArrayList<String> newUris, ArrayList<String> newNames, int start) {
-        uris.clear(); names.clear();
+        uris.clear();
+        names.clear();
         if (newUris != null) uris.addAll(newUris);
         if (newNames != null) names.addAll(newNames);
         if (uris.isEmpty()) { stopPlayback(); return; }
         index = ((start % uris.size()) + uris.size()) % uris.size();
+        pendingSeekPosition = 0;
+        restorePending = false;
+        persistState();
         playAt(index);
     }
 
     public void playAt(int requested) {
         if (uris.isEmpty()) return;
         index = ((requested % uris.size()) + uris.size()) % uris.size();
+        if (!restorePending) pendingSeekPosition = 0;
         consecutiveFailures = 0;
+        // Release the previous track before persisting the new index; otherwise
+        // its playback position could be stored against the next track.
+        releasePlayer();
+        persistState();
         openWithFallback(0);
     }
 
     private void openWithFallback(int attempted) {
         releasePlayer();
         if (attempted >= uris.size()) {
+            clearSavedState();
+            uris.clear();
+            names.clear();
             if (listener != null) listener.onPlaybackError();
             stopForegroundCompat();
             stopSelf();
@@ -128,8 +163,11 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             updateNotification(trackName(index));
             player.prepareAsync();
         } catch (Exception error) {
+            pendingSeekPosition = 0;
+            restorePending = false;
             index = (index + 1) % uris.size();
             consecutiveFailures = failedBefore + 1;
+            persistState();
             openWithFallback(failedBefore + 1);
         }
     }
@@ -140,9 +178,21 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void onPrepared(MediaPlayer mp) {
         if (mp != player) return;
+        boolean restoredSession = restorePending;
         prepared = true;
-        try { mp.start(); } catch (Exception ignored) { }
+        try {
+            if (pendingSeekPosition > 0) {
+                int duration = mp.getDuration();
+                mp.seekTo(duration > 0 ? Math.min(pendingSeekPosition, duration) : pendingSeekPosition);
+            }
+            pendingSeekPosition = 0;
+            restorePending = false;
+            mp.start();
+        } catch (Exception ignored) { }
+        stateHandler.removeCallbacks(savePositionTask);
+        stateHandler.postDelayed(savePositionTask, 1000L);
         if (listener != null) listener.onTrackPrepared(mp);
+        if (restoredSession) startBackgroundTimeGuard();
     }
 
     public void onCompletion(MediaPlayer mp) {
@@ -156,11 +206,15 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public boolean onError(MediaPlayer mp, int what, int extra) {
         if (mp == player && !uris.isEmpty()) {
             consecutiveFailures++;
+            pendingSeekPosition = 0;
+            restorePending = false;
             if (consecutiveFailures >= uris.size()) {
+                clearSavedState();
                 if (listener != null) listener.onPlaybackError();
                 stopPlayback();
             } else {
                 index = (index + 1) % uris.size();
+                persistState();
                 openWithFallback(consecutiveFailures);
             }
         }
@@ -173,19 +227,32 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void togglePlayback() {
         if (player == null || !prepared) return;
-        try { if (player.isPlaying()) player.pause(); else player.start(); } catch (Exception ignored) { }
+        try {
+            if (player.isPlaying()) {
+                player.pause();
+                persistState();
+            } else {
+                player.start();
+                stateHandler.removeCallbacks(savePositionTask);
+                stateHandler.postDelayed(savePositionTask, 1000L);
+            }
+        } catch (Exception ignored) { }
     }
 
     public void stopPlayback() {
         stopBackgroundTimeGuard();
+        stateHandler.removeCallbacks(savePositionTask);
         releasePlayer();
-        uris.clear(); names.clear();
+        uris.clear();
+        names.clear();
+        clearSavedState();
         stopForegroundCompat();
         stopSelf();
     }
 
     private void releasePlayer() {
         prepared = false;
+        stateHandler.removeCallbacks(savePositionTask);
         if (player != null) {
             try { player.setOnPreparedListener(null); player.setOnCompletionListener(null); player.setOnErrorListener(null); player.stop(); } catch (Exception ignored) { }
             try { player.release(); } catch (Exception ignored) { }
@@ -193,12 +260,67 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         }
     }
 
+    private void persistState() {
+        if (uris.isEmpty()) return;
+        JSONArray uriArray = new JSONArray();
+        JSONArray nameArray = new JSONArray();
+        for (int i = 0; i < uris.size(); i++) {
+            uriArray.put(uris.get(i));
+            nameArray.put(i < names.size() ? names.get(i) : "");
+        }
+        int savedPosition = pendingSeekPosition;
+        if (player != null && prepared) {
+            try { savedPosition = player.getCurrentPosition(); } catch (Exception ignored) { }
+        }
+        SharedPreferences.Editor editor = getSharedPreferences(STATE_PREFS, MODE_PRIVATE).edit();
+        editor.putString(KEY_URIS, uriArray.toString());
+        editor.putString(KEY_NAMES, nameArray.toString());
+        editor.putInt(KEY_INDEX, index);
+        editor.putInt(KEY_POSITION, Math.max(0, savedPosition));
+        editor.apply();
+    }
+
+    private void restoreSavedQueue() {
+        SharedPreferences prefs = getSharedPreferences(STATE_PREFS, MODE_PRIVATE);
+        String savedUris = prefs.getString(KEY_URIS, null);
+        if (savedUris == null || savedUris.length() == 0) return;
+        try {
+            JSONArray uriArray = new JSONArray(savedUris);
+            JSONArray nameArray = new JSONArray(prefs.getString(KEY_NAMES, "[]"));
+            for (int i = 0; i < uriArray.length(); i++) {
+                String uri = uriArray.optString(i, "");
+                if (uri.length() > 0) {
+                    uris.add(uri);
+                    names.add(i < nameArray.length() ? nameArray.optString(i, "Музыка") : "Музыка");
+                }
+            }
+            if (uris.isEmpty()) { clearSavedState(); return; }
+            index = prefs.getInt(KEY_INDEX, 0);
+            index = ((index % uris.size()) + uris.size()) % uris.size();
+            pendingSeekPosition = Math.max(0, prefs.getInt(KEY_POSITION, 0));
+            restorePending = true;
+            openWithFallback(0);
+        } catch (JSONException error) {
+            clearSavedState();
+            uris.clear();
+            names.clear();
+        }
+    }
+
+    private void clearSavedState() {
+        getSharedPreferences(STATE_PREFS, MODE_PRIVATE).edit()
+            .remove(KEY_URIS).remove(KEY_NAMES).remove(KEY_INDEX).remove(KEY_POSITION).apply();
+    }
+
     public void onAudioFocusChange(int change) {
         if (player == null || !prepared) return;
         try {
             if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                 resumeOnFocus = player.isPlaying();
-                if (resumeOnFocus) player.pause();
+                if (resumeOnFocus) {
+                    player.pause();
+                    persistState();
+                }
             } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
                 player.setVolume(1f, 1f);
                 if (resumeOnFocus) player.start();
@@ -247,6 +369,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void onDestroy() {
         stopBackgroundTimeGuard();
+        persistState();
+        stateHandler.removeCallbacks(savePositionTask);
         releasePlayer();
         stopForegroundCompat();
         super.onDestroy();
