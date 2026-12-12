@@ -130,7 +130,9 @@ public class ParentSetupActivity extends Activity {
         Button b = new Button(this); b.setText(getString(R.string.choose_folder) + ": " + getString(label)); b.setTextSize(18);
         b.setOnClickListener(v -> {
             android.content.Intent intent = new android.content.Intent(this, MediaBrowserActivity.class);
-            intent.putExtra("category", category); startActivity(intent);
+            intent.putExtra("category", category);
+            intent.putExtra("parent_mode", true);
+            startActivity(intent);
         });
         root.addView(b, new LinearLayout.LayoutParams(-1, dp(60)));
     }
