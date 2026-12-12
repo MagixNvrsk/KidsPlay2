@@ -25,4 +25,7 @@
     <string name="fullscreen">Fullscreen mode</string>
     <string name="daily_limit">Daily limit (minutes, 0 — off)</string>
     <string name="pin_locked">Too many attempts. Wait 30 seconds.</string>
-    <string name="time_finished">Screen time is over. Time for a break.</string>\n    <string name="autostart">Start when the device turns on</string>\n    <string name="open_after_boot">Tap to open the kids player</string>\n</resources>
+    <string name="time_finished">Screen time is over. Time for a break.</string>
+    <string name="autostart">Start when the device turns on</string>
+    <string name="open_after_boot">Tap to open the kids player</string>
+</resources>
