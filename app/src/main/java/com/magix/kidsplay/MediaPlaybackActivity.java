@@ -29,12 +29,12 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private LinearLayout controls;
     private Handler handler = new Handler();
     private boolean slideshow = false;
-    private boolean prepared = false;
+    private boolean prepared = false;\n    private ScreenTimeGuard timeGuard;
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
-        super.onCreate(state);
+        super.onCreate(state);\n        timeGuard = new ScreenTimeGuard(this);
         category = getIntent().getStringExtra("category");
         uris = getIntent().getStringArrayListExtra("uris");
         names = getIntent().getStringArrayListExtra("names");
@@ -44,7 +44,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         openCurrent();
     }
 
-    private void buildPlayer() {
+    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }\n    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }\n\n    private void buildPlayer() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xff000000);
         title = new TextView(this); title.setTextColor(0xffffffff); title.setTextSize(18); title.setGravity(Gravity.CENTER);
