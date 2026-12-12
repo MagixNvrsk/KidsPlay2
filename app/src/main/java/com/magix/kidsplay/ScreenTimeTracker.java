@@ -24,6 +24,7 @@ public final class ScreenTimeTracker {
         String day = today();
         if (!day.equals(p.getString("screen_day", ""))) {
             p.edit().putString("screen_day", day).putLong("spent_today_ms", 0L).commit();
+            if (startedAt != 0L) startedAt = SystemClock.elapsedRealtime();
         }
     }
 
