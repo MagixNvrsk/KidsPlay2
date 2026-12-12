@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -29,6 +30,7 @@ public class MediaBrowserActivity extends Activity {
     private TextView status;
     private ListView list;
     private ScreenTimeGuard timeGuard;
+    private LibraryScanTask scanTask;
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -49,6 +51,11 @@ public class MediaBrowserActivity extends Activity {
 
     protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
     protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
+
+    protected void onDestroy() {
+        if (scanTask != null) scanTask.cancel(true);
+        super.onDestroy();
+    }
 
     private void buildScreen() {
         root = new LinearLayout(this);
@@ -120,24 +127,66 @@ public class MediaBrowserActivity extends Activity {
 
     private void loadLibrary(boolean rescan) {
         if (folder.length() == 0) { chooseFolder(); return; }
-        if (rescan) {
-            status.setText(R.string.scanning);
-            items = MediaLibrary.scan(this, category, folder);
-            database.replace(category, items);
-        } else {
+        if (!rescan) {
             items = database.get(category);
-            if (items.size() == 0) {
-                items = MediaLibrary.scan(this, category, folder);
-                database.replace(category, items);
+            if (items.size() > 0) {
+                showItems();
+                return;
             }
         }
+        startScan();
+    }
+
+    private void startScan() {
+        if (scanTask != null) scanTask.cancel(true);
+        status.setText(R.string.scanning);
+        scanTask = new LibraryScanTask();
+        scanTask.execute();
+    }
+
+    private void showItems() {
         status.setText(getString(R.string.files_found, items.size()));
         ArrayList<String> names = new ArrayList<String>();
         for (MediaLibrary.Item item : items) names.add(item.name);
         list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names));
     }
 
+    private class LibraryScanTask extends AsyncTask<Void, Integer, ArrayList<MediaLibrary.Item>> {
+        protected ArrayList<MediaLibrary.Item> doInBackground(Void... ignored) {
+            ArrayList<MediaLibrary.Item> scanned = MediaLibrary.scan(getApplicationContext(), category, folder,
+                new MediaLibrary.ScanListener() {
+                    public boolean isCancelled() { return LibraryScanTask.this.isCancelled(); }
+                    public void onProgress(int visited, int found) {
+                        if (!isCancelled()) publishProgress(visited, found);
+                    }
+                });
+            if (!isCancelled()) database.replace(category, scanned);
+            return scanned;
+        }
+
+        protected void onProgressUpdate(Integer... values) {
+            if (scanTask == this && !isFinishing()) {
+                status.setText(getString(R.string.scanning_progress, values[0], values[1]));
+            }
+        }
+
+        protected void onPostExecute(ArrayList<MediaLibrary.Item> result) {
+            if (scanTask != this || isFinishing()) return;
+            scanTask = null;
+            items = result;
+            showItems();
+        }
+
+        protected void onCancelled(ArrayList<MediaLibrary.Item> result) {
+            if (scanTask == this) {
+                scanTask = null;
+                if (!isFinishing()) status.setText(getString(R.string.files_found, items.size()));
+            }
+        }
+    }
+
     private void openItem(int position) {
+        if (position < 0 || position >= items.size()) return;
         Intent intent = new Intent(this, MediaPlaybackActivity.class);
         intent.putExtra("category", category);
         intent.putExtra("position", position);
