@@ -227,4 +227,4 @@ public class ParentSetupActivity extends Activity {
                 Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
             }).setNegativeButton(R.string.cancel, null).show();
     }
-
+}
