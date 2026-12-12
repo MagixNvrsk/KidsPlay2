@@ -63,7 +63,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             if (ScreenTimeTracker.isLimitReached(PlaybackService.this)) {
                 stopPlayback();
             } else {
-                backgroundTimeHandler.postDelayed(this, 1000L);
+                long remaining = ScreenTimeTracker.millisUntilLimit(PlaybackService.this);
+                backgroundTimeHandler.postDelayed(this, ScreenTimeMath.nextCheckDelayMillis(remaining));
             }
         }
     };
@@ -93,7 +94,9 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         if (player != null && prepared) {
             if (ScreenTimeTracker.start(this)) {
                 backgroundTimeTracking = true;
-                backgroundTimeHandler.postDelayed(backgroundTimeCheck, 1000L);
+                long remaining = ScreenTimeTracker.millisUntilLimit(this);
+                backgroundTimeHandler.postDelayed(backgroundTimeCheck,
+                    ScreenTimeMath.nextCheckDelayMillis(remaining));
             } else stopPlayback();
         }
     }

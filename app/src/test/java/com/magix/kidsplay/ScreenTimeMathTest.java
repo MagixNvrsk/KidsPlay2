@@ -7,6 +7,7 @@ public class ScreenTimeMathTest {
     @Test public void zeroOrNegativeDailyLimitMeansUnlimited() {
         assertFalse(ScreenTimeMath.isLimitReached(0, 60, Long.MAX_VALUE, 1000));
         assertFalse(ScreenTimeMath.isLimitReached(-1, 0, Long.MAX_VALUE, Long.MAX_VALUE));
+        assertEquals(Long.MAX_VALUE, ScreenTimeMath.remainingMillis(0, 0, 0, 0));
     }
 
     @Test public void bonusTimeExtendsAllowance() {
@@ -30,5 +31,21 @@ public class ScreenTimeMathTest {
     @Test public void negativeElapsedAndBonusDoNotReduceUsedTimeOrAllowance() {
         assertEquals(60L * 60000L, ScreenTimeMath.allowanceMillis(60, -10));
         assertTrue(ScreenTimeMath.isLimitReached(1, 0, 60000L, -500L));
+    }
+
+    @Test public void remainingTimeAccountsForSpentAndCurrentSession() {
+        assertEquals(1000L, ScreenTimeMath.remainingMillis(15, 0,
+            14L * 60000L, 59000L));
+        assertEquals(0L, ScreenTimeMath.remainingMillis(15, 0,
+            15L * 60000L, 0L));
+        assertEquals(30000L, ScreenTimeMath.remainingMillis(15, 1,
+            15L * 60000L, 30000L));
+    }
+
+    @Test public void nextCheckMovesToNearDeadline() {
+        assertEquals(1000L, ScreenTimeMath.nextCheckDelayMillis(Long.MAX_VALUE));
+        assertEquals(250L, ScreenTimeMath.nextCheckDelayMillis(250L));
+        assertEquals(1L, ScreenTimeMath.nextCheckDelayMillis(0L));
+        assertEquals(1L, ScreenTimeMath.nextCheckDelayMillis(-5L));
     }
 }
