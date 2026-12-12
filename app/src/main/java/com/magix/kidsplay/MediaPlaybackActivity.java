@@ -128,7 +128,11 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     }
     protected void onPause() { super.onPause(); if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { } }
     protected void onDestroy() { handler.removeCallbacks(slideTask); releasePlayer(); super.onDestroy(); }
-    public void surfaceCreated(SurfaceHolder holder) { }
+    public void surfaceCreated(SurfaceHolder holder) {
+        if ("video".equals(category) && player != null) {
+            try { player.setDisplay(holder); } catch (Exception ignored) { }
+        }
+    }
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         if ("video".equals(category) && player != null) try { player.setDisplay(holder); } catch (Exception ignored) { }
     }
