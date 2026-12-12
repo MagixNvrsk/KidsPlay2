@@ -34,6 +34,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private boolean prepared;
     private boolean resumeOnFocus;
     private int consecutiveFailures;
+    private boolean backgroundTimeTracking;
     private final Handler backgroundTimeHandler = new Handler();
     private final Runnable backgroundTimeCheck = new Runnable() {
         public void run() {
@@ -65,16 +66,21 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public void setListener(Listener value) { listener = value; }
 
     public void startBackgroundTimeGuard() {
-        backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
+        if (backgroundTimeTracking) return;
         if (player != null && prepared) {
-            if (ScreenTimeTracker.start(this)) backgroundTimeHandler.postDelayed(backgroundTimeCheck, 1000L);
-            else stopPlayback();
+            if (ScreenTimeTracker.start(this)) {
+                backgroundTimeTracking = true;
+                backgroundTimeHandler.postDelayed(backgroundTimeCheck, 1000L);
+            } else stopPlayback();
         }
     }
 
     public void stopBackgroundTimeGuard() {
         backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
-        ScreenTimeTracker.stop(this);
+        if (backgroundTimeTracking) {
+            backgroundTimeTracking = false;
+            ScreenTimeTracker.stop(this);
+        }
     }
 
     public boolean hasQueue() { return !uris.isEmpty(); }
