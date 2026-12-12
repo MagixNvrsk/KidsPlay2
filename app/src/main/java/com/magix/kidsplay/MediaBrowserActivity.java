@@ -31,6 +31,7 @@ public class MediaBrowserActivity extends Activity {
     private ListView list;
     private ScreenTimeGuard timeGuard;
     private LibraryScanTask scanTask;
+    private boolean permissionRecoveryInProgress;
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -44,12 +45,35 @@ public class MediaBrowserActivity extends Activity {
         database = new LibraryDatabase(this);
         folder = getPreferences(MODE_PRIVATE).getString(preferenceKey, "");
         buildScreen();
-        if (folder.length() > 0) loadLibrary(false);
-        else if (parentMode) chooseFolder();
+        if (folder.length() > 0) {
+            if (ensureFolderPermission()) loadLibrary(false);
+        } else if (parentMode) chooseFolder();
         else { android.widget.Toast.makeText(this, R.string.folder_not_configured, android.widget.Toast.LENGTH_LONG).show(); finish(); }
     }
 
-    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        if (timeGuard != null) timeGuard.onResume();
+        if (folder != null && folder.length() > 0) ensureFolderPermission();
+    }
+
+    private boolean ensureFolderPermission() {
+        if (MediaLibrary.hasPersistedTreePermission(this, folder)) {
+            permissionRecoveryInProgress = false;
+            return true;
+        }
+        if (parentMode) {
+            if (!permissionRecoveryInProgress) {
+                permissionRecoveryInProgress = true;
+                android.widget.Toast.makeText(this, R.string.folder_access_lost, android.widget.Toast.LENGTH_LONG).show();
+                chooseFolder();
+            }
+        } else {
+            android.widget.Toast.makeText(this, R.string.folder_access_lost, android.widget.Toast.LENGTH_LONG).show();
+            finish();
+        }
+        return false;
+    }
     protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
 
     protected void onDestroy() {
@@ -113,15 +137,34 @@ public class MediaBrowserActivity extends Activity {
 
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_TREE && resultCode == RESULT_OK && data != null) {
-            Uri uri = data.getData();
-            if (uri != null) {
-                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                try { getContentResolver().takePersistableUriPermission(uri, flags); } catch (Exception ignored) { }
-                folder = uri.toString();
-                getPreferences(MODE_PRIVATE).edit().putString(preferenceKey, folder).commit();
-                loadLibrary(true);
+        if (requestCode == PICK_TREE) {
+            if (resultCode != RESULT_OK || data == null) {
+                if (permissionRecoveryInProgress) finish();
+                return;
             }
+            Uri uri = data.getData();
+            if (uri == null) return;
+            int flags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            if (flags == 0) {
+                android.widget.Toast.makeText(this, R.string.folder_access_lost, android.widget.Toast.LENGTH_LONG).show();
+                if (permissionRecoveryInProgress) finish();
+                return;
+            }
+            try { getContentResolver().takePersistableUriPermission(uri, flags); }
+            catch (Exception ignored) {
+                android.widget.Toast.makeText(this, R.string.folder_access_lost, android.widget.Toast.LENGTH_LONG).show();
+                if (permissionRecoveryInProgress) finish();
+                return;
+            }
+            if (!MediaLibrary.hasPersistedTreePermission(this, uri.toString())) {
+                android.widget.Toast.makeText(this, R.string.folder_access_lost, android.widget.Toast.LENGTH_LONG).show();
+                if (permissionRecoveryInProgress) finish();
+                return;
+            }
+            folder = uri.toString();
+            permissionRecoveryInProgress = false;
+            getPreferences(MODE_PRIVATE).edit().putString(preferenceKey, folder).commit();
+            loadLibrary(true);
         }
     }
 

@@ -48,6 +48,19 @@ public final class MediaLibrary {
         return result;
     }
 
+    public static boolean hasPersistedTreePermission(Context context, String source) {
+        if (source == null || !source.startsWith("content://") || Build.VERSION.SDK_INT < 21) return true;
+        Uri expected = Uri.parse(source);
+        try {
+            java.util.List<android.content.UriPermission> permissions =
+                context.getContentResolver().getPersistedUriPermissions();
+            for (android.content.UriPermission permission : permissions) {
+                if (expected.equals(permission.getUri()) && permission.isReadPermission()) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private static boolean cancelled(ScanListener listener) {
         return listener != null && listener.isCancelled();
     }

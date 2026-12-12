@@ -32,6 +32,7 @@
     <string name="theme_title">Тема оформления</string>
     <string name="theme_space">Космос и динозавры</string>
     <string name="theme_magic">Принцессы и единороги</string>
+    <string name="folder_access_lost">Доступ к выбранной папке потерян. Попросите родителей выбрать папку заново.</string>
     <string name="folder_not_configured">Папка с файлами ещё не выбрана. Попросите родителей настроить библиотеку.</string>
     <string name="bonus_time">Дополнительное время: %1$d мин. (ползунок — добавить)</string>
     <string name="reset_today">Сбросить лимит за сегодня</string>
