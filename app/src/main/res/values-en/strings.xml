@@ -22,4 +22,6 @@
     <string name="pin_confirm">Repeat PIN</string>
     <string name="pin_mismatch">PINs do not match</string>
     <string name="pin_saved">PIN saved</string>
+    <string name="fullscreen">Fullscreen mode</string>
+    <string name="daily_limit">Daily limit (minutes, 0 — off)</string>
 </resources>
