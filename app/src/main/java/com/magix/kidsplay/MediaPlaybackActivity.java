@@ -1,12 +1,17 @@
 package com.magix.kidsplay;
 
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.AsyncTask;
 import android.os.Handler;
+import android.os.IBinder;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -23,12 +28,14 @@ import android.graphics.BitmapFactory;
 import java.io.InputStream;
 import java.util.ArrayList;
 
-public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Callback {
+public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Callback, PlaybackService.Listener {
     private String category;
     private ArrayList<String> uris;
     private ArrayList<String> names;
     private int position;
     private MediaPlayer player;
+    private PlaybackService playbackService;
+    private boolean serviceBound = false;
     private SurfaceView surface;
     private ImageView image;
     private TextView title;
@@ -79,8 +86,8 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         names = getIntent().getStringArrayListExtra("names");
         position = getIntent().getIntExtra("position", 0);
         if (uris == null || uris.size() == 0) { finish(); return; }
-        if ("photos".equals(category)) buildPhoto(); else buildPlayer();
-        openCurrent();
+        if ("photos".equals(category)) { buildPhoto(); openCurrent(); }
+        else { buildPlayer(); if ("music".equals(category)) connectAudioService(); else openCurrent(); }
     }
 
     protected void onResume() {
@@ -93,11 +100,59 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     }
     protected void onPause() {
         if (timeGuard != null) timeGuard.onPause();
-        if (player != null && prepared) try {
+        if (!"music".equals(category) && player != null && prepared) try {
             resumeAfterPause = player.isPlaying();
             if (resumeAfterPause) player.pause();
         } catch (Exception ignored) { }
         super.onPause();
+    }
+
+
+    private void connectAudioService() {
+        Intent intent = new Intent(this, PlaybackService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+        else startService(intent);
+        serviceBound = bindService(intent, audioConnection, Context.BIND_AUTO_CREATE);
+    }
+
+    private final ServiceConnection audioConnection = new ServiceConnection() {
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            playbackService = ((PlaybackService.LocalBinder)binder).getService();
+            playbackService.setListener(MediaPlaybackActivity.this);
+            if (!playbackService.hasQueue()) playbackService.playQueue(uris, names, position);
+            else {
+                position = playbackService.getPosition();
+                player = playbackService.getPlayer();
+                prepared = playbackService.isPrepared();
+                if (position >= 0 && position < names.size()) title.setText(names.get(position));
+                updatePlaybackProgress();
+            }
+        }
+        public void onServiceDisconnected(ComponentName name) {
+            playbackService = null; player = null; prepared = false;
+        }
+    };
+
+    public void onTrackChanged(int index, String trackName, MediaPlayer current, boolean isPrepared) {
+        position = index; player = current; prepared = isPrepared;
+        if (title != null) title.setText(trackName);
+        if (seekBar != null) seekBar.setProgress(0);
+        if (playbackTime != null) playbackTime.setText("0:00 / 0:00");
+        updatePlaybackProgress();
+        showControls();
+    }
+
+    public void onTrackPrepared(MediaPlayer current) {
+        player = current; prepared = true;
+        updatePlaybackProgress();
+        showControls();
+    }
+
+    public void onPlaybackError() {
+        prepared = false; player = null;
+        handler.removeCallbacks(progressTask);
+        android.widget.Toast.makeText(this, R.string.playback_error, android.widget.Toast.LENGTH_LONG).show();
+        finish();
     }
 
     private void buildPlayer() {
@@ -191,6 +246,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         title.setText(names.get(position));
         if ("photos".equals(category)) {
             loadPhoto(position);
+        } else if ("music".equals(category)) {
+            if (playbackService != null) playbackService.playAt(position);
+            return;
         } else {
             releasePlayer();
             player = new MediaPlayer();
@@ -280,9 +338,14 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         photoTask.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
 
-    private void move(int delta) { showControls(); position = (position + delta + uris.size()) % uris.size(); openCurrent(); }
+    private void move(int delta) {
+        showControls();
+        if ("music".equals(category) && playbackService != null) { playbackService.skip(delta); return; }
+        position = (position + delta + uris.size()) % uris.size(); openCurrent();
+    }
     private void togglePlayback() {
         showControls();
+        if ("music".equals(category) && playbackService != null) { playbackService.togglePlayback(); return; }
         if (player == null || !prepared) return;
         try { if (player.isPlaying()) player.pause(); else player.start(); } catch (Exception ignored) { }
     }
@@ -303,6 +366,13 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     }
 
     private void releasePlayer() {
+        if ("music".equals(category)) {
+            prepared = false;
+            handler.removeCallbacks(progressTask);
+            if (playbackService != null && isFinishing()) playbackService.stopPlayback();
+            player = null;
+            return;
+        }
         if (audioManager != null) try { audioManager.abandonAudioFocus(audioFocusListener); } catch (Exception ignored) { }
         prepared = false;
         handler.removeCallbacks(progressTask);
@@ -317,6 +387,11 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         if (photoTask != null) photoTask.cancel(true);
         if (currentPhoto != null && !currentPhoto.isRecycled()) currentPhoto.recycle();
         currentPhoto = null;
+        if ("music".equals(category)) {
+            if (playbackService != null) playbackService.setListener(null);
+            if (serviceBound) try { unbindService(audioConnection); } catch (Exception ignored) { }
+            if (isFinishing()) stopService(new Intent(this, PlaybackService.class));
+        }
         releasePlayer();
         super.onDestroy();
     }
