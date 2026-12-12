@@ -5,6 +5,7 @@ import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.AsyncTask;
 import android.os.Handler;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
@@ -16,7 +17,9 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import java.io.InputStream;
 import java.util.ArrayList;
 
 public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Callback {
@@ -38,6 +41,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private boolean resumeAfterPause = false;
     private float touchDownX;
     private float touchDownY;
+    private AsyncTask<Void, Void, Bitmap> photoTask;
+    private Bitmap currentPhoto;
+    private int photoFailures = 0;
     private final Runnable hideControlsTask = new Runnable() { public void run() { hideControls(); } };
     private final Runnable finishHideControlsTask = new Runnable() { public void run() { if (controls != null) controls.setVisibility(View.GONE); } };
 
@@ -140,11 +146,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         if (position >= uris.size()) position = 0;
         title.setText(names.get(position));
         if ("photos".equals(category)) {
-            try {
-                android.graphics.BitmapFactory.Options options = new BitmapFactory.Options();
-                options.inSampleSize = 2;
-                image.setImageBitmap(BitmapFactory.decodeStream(getContentResolver().openInputStream(Uri.parse(uris.get(position))), null, options));
-            } catch (Exception e) { move(1); }
+            loadPhoto(position);
         } else {
             releasePlayer();
             player = new MediaPlayer();
@@ -162,6 +164,76 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
                 player.prepareAsync();
             } catch (Exception e) { move(1); }
         }
+    }
+
+    private void loadPhoto(final int requestedPosition) {
+        if (photoTask != null) photoTask.cancel(true);
+        photoTask = new AsyncTask<Void, Void, Bitmap>() {
+            protected Bitmap doInBackground(Void... ignored) {
+                Uri uri = Uri.parse(uris.get(requestedPosition));
+                InputStream boundsStream = null;
+                try {
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    boundsStream = getContentResolver().openInputStream(uri);
+                    if (boundsStream == null) return null;
+                    BitmapFactory.decodeStream(boundsStream, null, bounds);
+                } catch (Exception e) {
+                    return null;
+                } finally {
+                    if (boundsStream != null) try { boundsStream.close(); } catch (Exception ignoredClose) { }
+                }
+                if (isCancelled() || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+                int targetWidth = Math.max(1, getResources().getDisplayMetrics().widthPixels);
+                int targetHeight = Math.max(1, getResources().getDisplayMetrics().heightPixels - dp(112));
+                int sample = 1;
+                while (bounds.outWidth / (sample * 2) >= targetWidth
+                        && bounds.outHeight / (sample * 2) >= targetHeight) sample *= 2;
+                InputStream imageStream = null;
+                try {
+                    imageStream = getContentResolver().openInputStream(uri);
+                    if (imageStream == null || isCancelled()) return null;
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = sample;
+                    options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                    return BitmapFactory.decodeStream(imageStream, null, options);
+                } catch (OutOfMemoryError memory) {
+                    return null;
+                } catch (Exception e) {
+                    return null;
+                } finally {
+                    if (imageStream != null) try { imageStream.close(); } catch (Exception ignoredClose) { }
+                }
+            }
+
+            protected void onPostExecute(Bitmap bitmap) {
+                if (isFinishing() || requestedPosition != position) {
+                    if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+                    return;
+                }
+                photoTask = null;
+                if (bitmap == null) {
+                    photoFailures++;
+                    if (photoFailures >= uris.size()) {
+                        slideshow = false;
+                        handler.removeCallbacks(slideTask);
+                        if (currentPhoto != null && !currentPhoto.isRecycled()) currentPhoto.recycle();
+                        currentPhoto = null;
+                        image.setImageDrawable(null);
+                        android.widget.Toast.makeText(MediaPlaybackActivity.this, R.string.photo_load_failed, android.widget.Toast.LENGTH_LONG).show();
+                    } else {
+                        move(1);
+                    }
+                    return;
+                }
+                photoFailures = 0;
+                Bitmap previous = currentPhoto;
+                currentPhoto = bitmap;
+                image.setImageBitmap(bitmap);
+                if (previous != null && previous != bitmap && !previous.isRecycled()) previous.recycle();
+            }
+        };
+        photoTask.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
 
     private void move(int delta) { showControls(); position = (position + delta + uris.size()) % uris.size(); openCurrent(); }
@@ -191,7 +263,15 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         prepared = false;
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
     }
-    protected void onDestroy() { handler.removeCallbacks(slideTask); handler.removeCallbacks(hideControlsTask); releasePlayer(); super.onDestroy(); }
+    protected void onDestroy() {
+        handler.removeCallbacks(slideTask);
+        handler.removeCallbacks(hideControlsTask);
+        if (photoTask != null) photoTask.cancel(true);
+        if (currentPhoto != null && !currentPhoto.isRecycled()) currentPhoto.recycle();
+        currentPhoto = null;
+        releasePlayer();
+        super.onDestroy();
+    }
 
     private final AudioManager.OnAudioFocusChangeListener audioFocusListener = new AudioManager.OnAudioFocusChangeListener() {
         public void onAudioFocusChange(int change) {
