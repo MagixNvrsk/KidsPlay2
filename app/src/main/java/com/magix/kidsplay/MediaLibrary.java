@@ -128,16 +128,6 @@ public final class MediaLibrary {
     }
 
     private static boolean accepted(String name, String category) {
-        String n = name.toLowerCase(Locale.US);
-        if ("video".equals(category))
-            return ends(n, ".mp4", ".3gp", ".mkv", ".webm", ".avi");
-        if ("music".equals(category))
-            return ends(n, ".mp3", ".aac", ".ogg", ".wav", ".flac", ".m4a");
-        return ends(n, ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif");
-    }
-
-    private static boolean ends(String name, String... extensions) {
-        for (String extension : extensions) if (name.endsWith(extension)) return true;
-        return false;
+        return MediaFileFilter.accepts(name, category, Build.VERSION.SDK_INT);
     }
 }
