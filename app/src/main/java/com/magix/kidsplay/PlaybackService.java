@@ -32,6 +32,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private int index;
     private boolean prepared;
     private boolean resumeOnFocus;
+    private int consecutiveFailures;
 
     public final class LocalBinder extends Binder {
         public PlaybackService getService() { return PlaybackService.this; }
@@ -69,6 +70,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public void playAt(int requested) {
         if (uris.isEmpty()) return;
         index = ((requested % uris.size()) + uris.size()) % uris.size();
+        consecutiveFailures = 0;
         openWithFallback(0);
     }
 
@@ -97,6 +99,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             player.prepareAsync();
         } catch (Exception error) {
             index = (index + 1) % uris.size();
+            consecutiveFailures = failedBefore + 1;
             openWithFallback(failedBefore + 1);
         }
     }
@@ -114,15 +117,22 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void onCompletion(MediaPlayer mp) {
         if (mp == player && !uris.isEmpty()) {
+            consecutiveFailures = 0;
             index = (index + 1) % uris.size();
-            openWithFallback(0);
+            playAt(index);
         }
     }
 
     public boolean onError(MediaPlayer mp, int what, int extra) {
         if (mp == player && !uris.isEmpty()) {
-            index = (index + 1) % uris.size();
-            openWithFallback(0);
+            consecutiveFailures++;
+            if (consecutiveFailures >= uris.size()) {
+                if (listener != null) listener.onPlaybackError();
+                stopPlayback();
+            } else {
+                index = (index + 1) % uris.size();
+                openWithFallback(consecutiveFailures);
+            }
         }
         return true;
     }
