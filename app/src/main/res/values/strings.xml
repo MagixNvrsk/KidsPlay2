@@ -28,4 +28,7 @@
     <string name="time_finished">Время мультфильмов закончилось. На сегодня пора отдохнуть.</string>
     <string name="autostart">Запускать при включении устройства</string>
     <string name="open_after_boot">Нажмите, чтобы открыть детский проигрыватель</string>
+    <string name="theme_title">Тема оформления</string>
+    <string name="theme_space">Космос и динозавры</string>
+    <string name="theme_magic">Принцессы и единороги</string>
 </resources>
