@@ -8,7 +8,7 @@ public final class ScanGuard {
     public static final int MAX_DEPTH = 32;
     private final Set<String> visitedDirectories = new HashSet<String>();
 
-    private ScanGuard() {}
+    public ScanGuard() {}
 
     public static boolean isDepthAllowed(int depth) {
         return depth >= 0 && depth <= MAX_DEPTH;
