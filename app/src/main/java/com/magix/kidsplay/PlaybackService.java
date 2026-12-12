@@ -175,6 +175,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void onPrepared(MediaPlayer mp) {
         if (mp != player) return;
+        boolean restoredSession = restorePending;
         prepared = true;
         try {
             if (pendingSeekPosition > 0) {
@@ -188,6 +189,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         stateHandler.removeCallbacks(savePositionTask);
         stateHandler.postDelayed(savePositionTask, 1000L);
         if (listener != null) listener.onTrackPrepared(mp);
+        if (restoredSession) startBackgroundTimeGuard();
     }
 
     public void onCompletion(MediaPlayer mp) {
