@@ -137,6 +137,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         releasePlayer();
         if (attempted >= uris.size()) {
             clearSavedState();
+            uris.clear();
+            names.clear();
             if (listener != null) listener.onPlaybackError();
             stopForegroundCompat();
             stopSelf();
