@@ -95,3 +95,40 @@ Further inspection of the complete `KidPrefs` methods confirmed:
 - Hash comparison uses `MessageDigest.isEqual`.
 - After the fifth failed attempt, the app starts a 30-second lockout and clears the mistake counter. Both wall-clock and monotonic deadlines are stored; the monotonic deadline is preferred when it is within a 30-second tolerance.
 - A successful verification clears the failure and lockout fields.
+
+
+## PlaybackService behavior
+
+Recovered from `player/PlaybackService.java` and `player/PlayState.java`:
+
+- Playback uses the platform `MediaPlayer` in a bound Android `Service`. Observable state includes the current entry, queue index/size, prepared/ready, playing, position, duration, progress ratio, and failure.
+- `open(kind, number)` loads the selected catalog list for video or audio; photo is ignored. Empty queues set the failure state.
+- `step(delta)` wraps the index modulo queue size, so previous/next navigation loops at both ends.
+- The service remembers the last position per media-entry key in a SharedPreferences file named `positions`. It restores the saved position after preparation and removes the saved position at completion or when the position is zero.
+- Seeking clamps the fraction to 0..1 and converts it to a millisecond offset using the known duration.
+- The service requests audio focus, pauses on focus loss and noisy-audio/screen-off broadcasts, and can restore playback after focus gain when appropriate.
+- Video playback requires a valid attached `Surface`; detaching it pauses playback and remembers whether it should resume.
+- On successful completion, the service clears the remembered position and automatically loads the next queue item, wrapping to the first.
+- On media errors or unsupported items, it skips to the next item after 90 ms. After every queue entry has failed, it exposes a failure state and pauses.
+- Playback is prevented when the parental screen-time clock is blocked.
+- On API 26+, the service promotes itself to a foreground service with a media notification while visible playback is active. Audio-focus APIs have an older-platform fallback.
+
+## BootReceiver behavior
+
+Recovered from `parental/BootReceiver.java`:
+
+- Handles only `BOOT_COMPLETED`.
+- Starts the app only when a PIN exists and the parent-enabled boot option is true.
+- Below API 29 it attempts to launch the activity directly. On API 29+, direct launch is attempted only when the app is device owner.
+- If direct launch is not permitted, it posts a notification that opens the app, provided notifications are enabled and notification channels are supported.
+- The receiver does not start the app unconditionally; both the PIN and boot preference are gates.
+
+## Recovery implications and next implementation steps
+
+1. These behaviors can be ported to Java without reproducing Compose coroutine machinery.
+2. Unit-test screen-time and PIN rules before UI work.
+3. Implement slideshow as an explicit index that wraps modulo photo count.
+4. The seek bar should preview normalized position while dragging and commit the seek on release.
+5. The recovered APK cannot satisfy API 13: its declared minimum is API 24 and its UI depends on modern Compose/AndroidX. Meeting `agent.md` requires a separate legacy-compatible Java implementation, not merely rebuilding JADX output.
+6. Next inspect the library scanner and URI/path handling against API 13 and SAF requirements, then inspect media-open timeout/state transitions before implementing the Java player.
+
