@@ -183,7 +183,6 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             restorePending = false;
             mp.start();
         } catch (Exception ignored) { }
-        persistState();
         stateHandler.removeCallbacks(savePositionTask);
         stateHandler.postDelayed(savePositionTask, 1000L);
         if (listener != null) listener.onTrackPrepared(mp);
