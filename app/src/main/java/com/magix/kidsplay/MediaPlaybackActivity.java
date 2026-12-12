@@ -188,7 +188,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
                 int targetHeight = Math.max(1, getResources().getDisplayMetrics().heightPixels - dp(112));
                 int sample = 1;
                 while (bounds.outWidth / (sample * 2) >= targetWidth
-                        && bounds.outHeight / (sample * 2) >= targetHeight) sample *= 2;
+                        || bounds.outHeight / (sample * 2) >= targetHeight) sample *= 2;
                 InputStream imageStream = null;
                 try {
                     imageStream = getContentResolver().openInputStream(uri);
