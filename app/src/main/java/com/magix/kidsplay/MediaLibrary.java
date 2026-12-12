@@ -33,7 +33,7 @@ public final class MediaLibrary {
     public static ArrayList<Item> scan(Context context, String category, String source, ScanListener listener) {
         ArrayList<Item> result = new ArrayList<Item>();
         if (source == null || source.length() == 0 || cancelled(listener)) return result;
-        if (source.startsWith("content://") && Build.VERSION.SDK_INT >= 19) {
+        if (source.startsWith("content://") && Build.VERSION.SDK_INT >= 21) {
             scanTree(context, category, Uri.parse(source), result, listener);
         } else {
             scanFile(new File(source), category, result, listener, new int[] {0});
