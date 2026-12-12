@@ -96,6 +96,14 @@ public class ParentSetupActivity extends Activity {
         immersive.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("immersive", true));
         immersive.setOnCheckedChangeListener((button, checked) -> getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("immersive", checked).commit());
         root.addView(immersive);
+        final CheckBox autostart = new CheckBox(this);
+        autostart.setText(R.string.autostart);
+        autostart.setTextColor(0xffffffff);
+        autostart.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("autostart", false));
+        root.addView(autostart);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 77);
+        }
         TextView limitLabel = new TextView(this); limitLabel.setTextColor(0xffffffff); limitLabel.setText(R.string.daily_limit);
         root.addView(limitLabel);
         final SeekBar limit = new SeekBar(this); limit.setMax(24);
@@ -103,7 +111,7 @@ public class ParentSetupActivity extends Activity {
         root.addView(limit);
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).commit();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).commit();
             Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
             finish();
         });

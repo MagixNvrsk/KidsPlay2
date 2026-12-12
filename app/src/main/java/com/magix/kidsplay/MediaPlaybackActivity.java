@@ -30,11 +30,13 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private Handler handler = new Handler();
     private boolean slideshow = false;
     private boolean prepared = false;
+    private ScreenTimeGuard timeGuard;
 
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        timeGuard = new ScreenTimeGuard(this);
         category = getIntent().getStringExtra("category");
         uris = getIntent().getStringArrayListExtra("uris");
         names = getIntent().getStringArrayListExtra("names");
@@ -42,6 +44,13 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         if (uris == null || uris.size() == 0) { finish(); return; }
         if ("photos".equals(category)) buildPhoto(); else buildPlayer();
         openCurrent();
+    }
+
+    protected void onResume() { super.onResume(); if (timeGuard != null) timeGuard.onResume(); }
+    protected void onPause() {
+        if (timeGuard != null) timeGuard.onPause();
+        if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { }
+        super.onPause();
     }
 
     private void buildPlayer() {
@@ -126,7 +135,6 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         prepared = false;
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
     }
-    protected void onPause() { super.onPause(); if (player != null && prepared) try { if (player.isPlaying()) player.pause(); } catch (Exception ignored) { } }
     protected void onDestroy() { handler.removeCallbacks(slideTask); releasePlayer(); super.onDestroy(); }
     public void surfaceCreated(SurfaceHolder holder) {
         if ("video".equals(category) && player != null) {
