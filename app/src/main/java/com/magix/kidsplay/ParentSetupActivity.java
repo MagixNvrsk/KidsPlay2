@@ -116,9 +116,34 @@ public class ParentSetupActivity extends Activity {
         final SeekBar limit = new SeekBar(this); limit.setMax(24);
         limit.setProgress(getSharedPreferences(PREFS, MODE_PRIVATE).getInt("daily_limit", 0) / 15);
         root.addView(limit);
+        TextView bonusLabel = new TextView(this); bonusLabel.setTextColor(0xffffffff);
+        bonusLabel.setText(getString(R.string.bonus_time, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0)));
+        root.addView(bonusLabel);
+        final SeekBar bonus = new SeekBar(this); bonus.setMax(72); bonus.setProgress(0);
+        root.addView(bonus);
+        bonus.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                bonusLabel.setText(getString(R.string.bonus_time, progress * 5));
+            }
+            public void onStartTrackingTouch(SeekBar bar) { }
+            public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        Button resetToday = new Button(this); resetToday.setText(R.string.reset_today);
+        resetToday.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setMessage(R.string.reset_today_confirm)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save, (dialog, which) -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putLong("spent_today_ms", 0L).putInt("bonus_minutes_today", 0)
+                    .putString("screen_day", new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()))
+                    .commit();
+                Toast.makeText(this, R.string.limit_reset, Toast.LENGTH_SHORT).show();
+                showSettings();
+            }).show());
+        root.addView(resetToday, new LinearLayout.LayoutParams(-1, dp(54)));
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).commit();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5).commit();
             Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
             finish();
         });
