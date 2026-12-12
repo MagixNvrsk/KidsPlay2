@@ -3,6 +3,7 @@ package com.magix.kidsplay;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.os.Handler;
 
 public final class ScreenTimeGuard {
@@ -21,6 +22,11 @@ public final class ScreenTimeGuard {
                         .setCancelable(false)
                         .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface dialog, int which) { activity.finish(); }
+                        })
+                        .setNeutralButton(R.string.parent_mode, new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) {
+                                activity.startActivity(new Intent(activity, ParentSetupActivity.class));
+                            }
                         }).show();
                 }
             } else handler.postDelayed(this, 1000L);

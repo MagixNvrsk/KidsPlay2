@@ -32,4 +32,8 @@
     <string name="theme_space">Space and dinosaurs</string>
     <string name="theme_magic">Princesses and unicorns</string>
     <string name="folder_not_configured">No media folder is configured yet. Ask a parent to set up the library.</string>
+    <string name="bonus_time">Extra time: %1$d min (slider adds time)</string>
+    <string name="reset_today">Reset today’s limit</string>
+    <string name="reset_today_confirm">Reset today’s used and bonus time?</string>
+    <string name="limit_reset">Today’s limit was reset</string>
 </resources>
