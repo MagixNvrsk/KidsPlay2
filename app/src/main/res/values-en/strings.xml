@@ -42,4 +42,5 @@
     <string name="change_pin">Change PIN</string>
     <string name="new_pin">New PIN (4 digits)</string>
     <string name="pin_changed">PIN changed successfully</string>
+    <string name="playback_error">Could not play files in the selected list.</string>
 </resources>
