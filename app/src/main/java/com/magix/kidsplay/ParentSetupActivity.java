@@ -143,7 +143,7 @@ public class ParentSetupActivity extends Activity {
         root.addView(resetToday, new LinearLayout.LayoutParams(-1, dp(54)));
         Button save = new Button(this); save.setText(R.string.save);
         save.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5).commit();
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("daily_limit", limit.getProgress() * 15).putBoolean("autostart", autostart.isChecked()).putString("theme", themes.getCheckedRadioButtonId() == 2 ? ThemeManager.MAGIC : ThemeManager.SPACE).putInt("bonus_minutes_today", Math.min(360, getSharedPreferences(PREFS, MODE_PRIVATE).getInt("bonus_minutes_today", 0) + bonus.getProgress() * 5)).commit();
             Toast.makeText(this, R.string.pin_saved, Toast.LENGTH_SHORT).show();
             finish();
         });
