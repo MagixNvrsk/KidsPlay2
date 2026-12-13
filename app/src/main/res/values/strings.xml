@@ -28,6 +28,7 @@
     <string name="daily_limit">Дневной лимит (минуты, 0 — выключен)</string>
     <string name="pin_locked">Слишком много попыток. Подождите 30 секунд.</string>
     <string name="time_finished">Время мультфильмов закончилось. На сегодня пора отдохнуть.</string>
+    <string name="notification_permission_required">Для автозапуска после включения устройства разрешите уведомления.</string>
     <string name="autostart">Запускать при включении устройства</string>
     <string name="open_after_boot">Нажмите, чтобы открыть детский проигрыватель</string>
     <string name="theme_title">Тема оформления</string>
