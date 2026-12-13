@@ -271,13 +271,21 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
                 startWhenPrepared = false;
                 pauseBackgroundTimeTracking();
                 persistState();
-            } else if (audioFocusGranted) {
+            } else {
+                // A permanent focus loss clears our grant. A deliberate Play tap
+                // is a new request and must not depend on a future focus-gain callback.
                 resumeOnFocus = false;
                 startWhenPrepared = false;
-                player.start();
-                stateHandler.removeCallbacks(savePositionTask);
-                stateHandler.postDelayed(savePositionTask, 1000L);
-                startBackgroundTimeTrackingIfReady();
+                int focusResult = audioManager == null ? AudioManager.AUDIOFOCUS_REQUEST_FAILED
+                        : audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC,
+                                AudioManager.AUDIOFOCUS_GAIN);
+                audioFocusGranted = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                if (audioFocusGranted) {
+                    player.start();
+                    stateHandler.removeCallbacks(savePositionTask);
+                    stateHandler.postDelayed(savePositionTask, 1000L);
+                    startBackgroundTimeTrackingIfReady();
+                }
             }
         } catch (Exception ignored) { }
     }
