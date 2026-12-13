@@ -45,5 +45,6 @@
     <string name="change_pin">Изменить PIN</string>
     <string name="new_pin">Новый PIN (4 цифры)</string>
     <string name="pin_changed">PIN успешно изменён</string>
+    <string name="pin_save_failed">Не удалось сохранить PIN. Попробуйте ещё раз.</string>
     <string name="playback_error">Не удалось воспроизвести файлы в выбранном списке.</string>
 </resources>
