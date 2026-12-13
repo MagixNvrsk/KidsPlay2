@@ -21,6 +21,7 @@ public class ParentSetupActivity extends Activity {
     private static final String PREFS = "kidsplay_parent";
     private static final String SALT = "pin_salt";
     private static final String HASH = "pin_hash";
+    private CheckBox autostartCheckBox;
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
@@ -147,13 +148,15 @@ public class ParentSetupActivity extends Activity {
         immersive.setOnCheckedChangeListener((button, checked) -> getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("immersive", checked).commit());
         root.addView(immersive);
         final CheckBox autostart = new CheckBox(this);
+        autostartCheckBox = autostart;
         autostart.setText(R.string.autostart);
         autostart.setTextColor(0xffffffff);
         autostart.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("autostart", false));
+        autostart.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) requestNotificationPermissionIfNeeded();
+        });
         root.addView(autostart);
-        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 77);
-        }
+        if (autostart.isChecked()) requestNotificationPermissionIfNeeded();
         TextView limitLabel = new TextView(this); limitLabel.setTextColor(0xffffffff); limitLabel.setText(R.string.daily_limit);
         root.addView(limitLabel);
         final SeekBar limit = new SeekBar(this); limit.setMax(24);
@@ -213,6 +216,25 @@ public class ParentSetupActivity extends Activity {
         });
         root.addView(save, new LinearLayout.LayoutParams(-1, dp(58)));
         setContentView(root);
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 77);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 77 && (grantResults.length == 0
+                || grantResults[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("autostart", false).commit();
+            if (autostartCheckBox != null) autostartCheckBox.setChecked(false);
+            Toast.makeText(this, R.string.notification_permission_required, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void addFolderButton(LinearLayout root, int label, final String category) {
