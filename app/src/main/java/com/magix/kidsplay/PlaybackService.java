@@ -342,7 +342,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         if (player == null || !prepared) return;
         try {
             if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                resumeOnFocus = player.isPlaying();
+                resumeOnFocus = BackgroundTimePolicy.shouldResumeAfterFocusGain(
+                        change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, player.isPlaying());
                 if (resumeOnFocus) {
                     player.pause();
                     pauseBackgroundTimeTracking();
