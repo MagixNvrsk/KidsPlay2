@@ -99,7 +99,19 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         if ("music".equals(category) && playbackService != null) playbackService.stopBackgroundTimeGuard();
         if (timeGuard != null) timeGuard.onResume();
         if (resumeAfterPause && player != null && prepared && !ScreenTimeTracker.isLimitReached(this)) {
-            try { player.start(); } catch (Exception ignored) { }
+            // Returning from the background is a new playback attempt: do not
+            // reuse a stale focus grant or start if the system denies focus.
+            int focusResult = audioManager == null ? AudioManager.AUDIOFOCUS_REQUEST_FAILED
+                    : audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC,
+                            AudioManager.AUDIOFOCUS_GAIN);
+            audioFocusGranted = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            if (audioFocusGranted) {
+                try { player.start(); }
+                catch (Exception ignored) { }
+            } else {
+                android.widget.Toast.makeText(this, R.string.playback_error,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
         }
         resumeAfterPause = false;
     }
