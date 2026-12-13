@@ -46,16 +46,29 @@ public class ParentSetupActivity extends Activity {
         box.addView(title);
         final EditText first = pinField("4 цифры"); box.addView(first);
         final EditText second = pinField(getString(R.string.pin_confirm)); box.addView(second);
-        new AlertDialog.Builder(this).setTitle(R.string.pin_setup_title).setView(box)
-            .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
-                String a = first.getText().toString(), b = second.getText().toString();
-                if (!PinInputValidator.isValidPair(a, b)) { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); showPinCreation(); return; }
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.pin_setup_title)
+            .setView(box).setCancelable(false).setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, (ignored, which) -> finish()).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v -> {
+                String a = first.getText().toString();
+                String b = second.getText().toString();
+                if (!PinInputValidator.isValidPair(a, b)) {
+                    Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
+                    return;
+                }
                 byte[] salt = PinSecurity.newSalt();
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                boolean saved = getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
                     .putString("pin_hash_algorithm", PinSecurity.ALGORITHM).commit();
-                showSettings();
-            }).setNegativeButton(R.string.cancel, (dialog, which) -> finish()).show();
+                if (saved) {
+                    dialog.dismiss();
+                    showSettings();
+                } else {
+                    Toast.makeText(this, R.string.pin_save_failed, Toast.LENGTH_LONG).show();
+                }
+            }));
+        dialog.show();
     }
 
     private void showPinEntry() {
@@ -255,7 +268,7 @@ public class ParentSetupActivity extends Activity {
                     Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
                     dialog.dismiss();
                 } else {
-                    Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, R.string.pin_save_failed, Toast.LENGTH_LONG).show();
                 }
             }));
         dialog.show();
