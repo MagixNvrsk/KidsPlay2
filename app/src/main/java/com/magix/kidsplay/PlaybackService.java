@@ -124,6 +124,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     }
 
     public boolean hasQueue() { return !uris.isEmpty(); }
+    public boolean isBackgroundTimeTracking() { return backgroundTimeTracking; }
     public int getPosition() { return index; }
     public MediaPlayer getPlayer() { return player; }
     public boolean isPrepared() { return prepared; }
