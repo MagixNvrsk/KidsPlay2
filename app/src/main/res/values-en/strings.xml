@@ -28,6 +28,7 @@
     <string name="daily_limit">Daily limit (minutes, 0 — off)</string>
     <string name="pin_locked">Too many attempts. Wait 30 seconds.</string>
     <string name="time_finished">Screen time is over. Time for a break.</string>
+    <string name="notification_permission_required">Allow notifications to use launch after device startup.</string>
     <string name="autostart">Start when the device turns on</string>
     <string name="open_after_boot">Tap to open the kids player</string>
     <string name="theme_title">Appearance theme</string>
