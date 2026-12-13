@@ -44,6 +44,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private boolean restorePending;
     private boolean prepared;
     private boolean resumeOnFocus;
+    private boolean audioFocusGranted;
+    private boolean startWhenPrepared;
     private int consecutiveFailures;
     private boolean backgroundTimeTracking;
     private boolean backgroundTimeRequested;
@@ -174,7 +176,15 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         try {
             player = new MediaPlayer();
             player.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            if (audioManager != null) audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            int focusResult = audioManager == null ? AudioManager.AUDIOFOCUS_REQUEST_FAILED
+                    : audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            audioFocusGranted = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            startWhenPrepared = audioFocusGranted;
+            if (!audioFocusGranted) {
+                if (listener != null) listener.onPlaybackError();
+                stopPlayback();
+                return;
+            }
             Uri uri = Uri.parse(uris.get(index));
             if ("file".equals(uri.getScheme())) player.setDataSource(uri.getPath());
             else player.setDataSource(this, uri);
@@ -209,7 +219,10 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
             }
             pendingSeekPosition = 0;
             restorePending = false;
-            mp.start();
+            if (audioFocusGranted && startWhenPrepared) {
+                mp.start();
+                startWhenPrepared = false;
+            }
         } catch (Exception ignored) { }
         stateHandler.removeCallbacks(savePositionTask);
         stateHandler.postDelayed(savePositionTask, 1000L);
@@ -256,7 +269,9 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
                 player.pause();
                 pauseBackgroundTimeTracking();
                 persistState();
-            } else {
+            } else if (audioFocusGranted) {
+                resumeOnFocus = false;
+                startWhenPrepared = false;
                 player.start();
                 stateHandler.removeCallbacks(savePositionTask);
                 stateHandler.postDelayed(savePositionTask, 1000L);
@@ -278,6 +293,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     private void releasePlayer() {
         prepared = false;
+        startWhenPrepared = false;
+        resumeOnFocus = false;
         stateHandler.removeCallbacks(savePositionTask);
         if (player != null) {
             try { player.setOnPreparedListener(null); player.setOnCompletionListener(null); player.setOnErrorListener(null); player.stop(); } catch (Exception ignored) { }
@@ -339,27 +356,37 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     }
 
     public void onAudioFocusChange(int change) {
-        if (player == null || !prepared) return;
-        try {
-            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                resumeOnFocus = BackgroundTimePolicy.shouldResumeAfterFocusGain(
-                        change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, player.isPlaying());
-                if (resumeOnFocus) {
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            boolean transientLoss = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
+            boolean wasPlaying = isPlayerPlaying();
+            resumeOnFocus = transientLoss && (wasPlaying || (!prepared && startWhenPrepared));
+            if (!transientLoss) startWhenPrepared = false;
+            audioFocusGranted = false;
+            if (wasPlaying) {
+                try {
                     player.pause();
                     pauseBackgroundTimeTracking();
                     persistState();
-                }
-            } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
-                player.setVolume(1f, 1f);
-                if (resumeOnFocus) {
-                    player.start();
-                    startBackgroundTimeTrackingIfReady();
-                }
-                resumeOnFocus = false;
-            } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-                player.setVolume(0.2f, 0.2f);
+                } catch (Exception ignored) { }
             }
-        } catch (Exception ignored) { }
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            audioFocusGranted = true;
+            if (prepared && player != null) {
+                try {
+                    player.setVolume(1f, 1f);
+                    if (resumeOnFocus) {
+                        player.start();
+                        startBackgroundTimeTrackingIfReady();
+                    }
+                } catch (Exception ignored) { }
+                resumeOnFocus = false;
+            } else if (!prepared && resumeOnFocus) {
+                startWhenPrepared = true;
+                resumeOnFocus = false;
+            }
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            if (player != null && prepared) try { player.setVolume(0.2f, 0.2f); } catch (Exception ignored) { }
+        }
     }
 
     private void createNotificationChannel() {
