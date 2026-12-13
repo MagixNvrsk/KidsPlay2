@@ -104,8 +104,11 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     protected void onPause() {
         activityResumed = false;
         if (timeGuard != null) timeGuard.onPause();
-        if ("music".equals(category) && playbackService != null && player != null && prepared) {
-            try { if (player.isPlaying()) playbackService.startBackgroundTimeGuard(); } catch (Exception ignored) { }
+        if ("music".equals(category) && playbackService != null) {
+            // Request accounting even while prepareAsync() is pending. The service
+            // starts the tracker only after MediaPlayer is prepared and playing.
+            if (player == null || !prepared) playbackService.startBackgroundTimeGuard();
+            else try { if (player.isPlaying()) playbackService.startBackgroundTimeGuard(); } catch (Exception ignored) { }
         }
         if (!"music".equals(category) && player != null && prepared) try {
             resumeAfterPause = player.isPlaying();
@@ -127,6 +130,7 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             playbackService = ((PlaybackService.LocalBinder)binder).getService();
             playbackService.setListener(MediaPlaybackActivity.this);
             if (activityResumed) playbackService.stopBackgroundTimeGuard();
+            else playbackService.startBackgroundTimeGuard();
             if (!playbackService.hasQueue()) playbackService.playQueue(uris, names, position);
             else {
                 position = playbackService.getPosition();
