@@ -46,6 +46,7 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     private boolean resumeOnFocus;
     private int consecutiveFailures;
     private boolean backgroundTimeTracking;
+    private boolean backgroundTimeRequested;
     private final Handler backgroundTimeHandler = new Handler();
     private final Handler stateHandler = new Handler();
     private final Runnable savePositionTask = new Runnable() {
@@ -81,6 +82,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(41, buildNotification("Воспроизведение музыки"));
+        // A sticky restart has no launching Activity yet; restored playback is background playback.
+        if (intent == null) backgroundTimeRequested = true;
         if (uris.isEmpty()) restoreSavedQueue();
         return START_STICKY;
     }
@@ -90,18 +93,29 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
     public void setListener(Listener value) { listener = value; }
 
     public void startBackgroundTimeGuard() {
-        if (backgroundTimeTracking) return;
-        if (player != null && prepared) {
-            if (ScreenTimeTracker.start(this)) {
-                backgroundTimeTracking = true;
-                long remaining = ScreenTimeTracker.millisUntilLimit(this);
-                backgroundTimeHandler.postDelayed(backgroundTimeCheck,
-                    ScreenTimeMath.nextCheckDelayMillis(remaining));
-            } else stopPlayback();
-        }
+        backgroundTimeRequested = true;
+        startBackgroundTimeTrackingIfReady();
+    }
+
+    private void startBackgroundTimeTrackingIfReady() {
+        if (backgroundTimeTracking || !BackgroundTimePolicy.shouldTrack(
+                backgroundTimeRequested, player != null, prepared, isPlayerPlaying())) return;
+        if (ScreenTimeTracker.start(this)) {
+            backgroundTimeTracking = true;
+            long remaining = ScreenTimeTracker.millisUntilLimit(this);
+            backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
+            backgroundTimeHandler.postDelayed(backgroundTimeCheck,
+                ScreenTimeMath.nextCheckDelayMillis(remaining));
+        } else stopPlayback();
+    }
+
+    private boolean isPlayerPlaying() {
+        if (player == null || !prepared) return false;
+        try { return player.isPlaying(); } catch (Exception ignored) { return false; }
     }
 
     public void stopBackgroundTimeGuard() {
+        backgroundTimeRequested = false;
         backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
         if (backgroundTimeTracking) {
             backgroundTimeTracking = false;
@@ -181,7 +195,6 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
 
     public void onPrepared(MediaPlayer mp) {
         if (mp != player) return;
-        boolean restoredSession = restorePending;
         prepared = true;
         try {
             if (pendingSeekPosition > 0) {
@@ -195,7 +208,9 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         stateHandler.removeCallbacks(savePositionTask);
         stateHandler.postDelayed(savePositionTask, 1000L);
         if (listener != null) listener.onTrackPrepared(mp);
-        if (restoredSession) startBackgroundTimeGuard();
+        // If the Activity was backgrounded while prepareAsync() was pending,
+        // begin accounting as soon as the player actually starts.
+        startBackgroundTimeTrackingIfReady();
     }
 
     public void onCompletion(MediaPlayer mp) {
