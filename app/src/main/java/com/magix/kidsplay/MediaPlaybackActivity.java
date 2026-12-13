@@ -50,6 +50,8 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
     private ScreenTimeGuard timeGuard;
     private AudioManager audioManager;
     private boolean resumeOnFocus = false;
+    private boolean audioFocusGranted = false;
+    private boolean startWhenPrepared = false;
     private boolean resumeAfterPause = false;
     private float touchDownX;
     private float touchDownY;
@@ -273,12 +275,30 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             prepared = false;
             try {
                 player.setAudioStreamType(AudioManager.STREAM_MUSIC);
-                if (audioManager != null) audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                int focusResult = audioManager == null ? AudioManager.AUDIOFOCUS_REQUEST_FAILED
+                        : audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                audioFocusGranted = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                startWhenPrepared = audioFocusGranted;
+                if (!audioFocusGranted) {
+                    player.release();
+                    player = null;
+                    android.widget.Toast.makeText(this, R.string.playback_error, android.widget.Toast.LENGTH_LONG).show();
+                    finish();
+                    return;
+                }
                 if ("video".equals(category)) player.setDisplay(surface.getHolder());
                 Uri uri = Uri.parse(uris.get(position));
                 if ("file".equals(uri.getScheme())) player.setDataSource(uri.getPath());
                 else player.setDataSource(this, uri);
-                player.setOnPreparedListener(mp -> { prepared = true; mp.start(); updatePlaybackProgress(); showControls(); });
+                player.setOnPreparedListener(mp -> {
+                    prepared = true;
+                    if (audioFocusGranted && startWhenPrepared) {
+                        try { mp.start(); startWhenPrepared = false; }
+                        catch (Exception ignored) { }
+                    }
+                    updatePlaybackProgress();
+                    showControls();
+                });
                 player.setOnCompletionListener(mp -> move(1));
                 player.setOnErrorListener((mp, what, extra) -> { move(1); return true; });
                 player.prepareAsync();
@@ -365,7 +385,15 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         showControls();
         if ("music".equals(category) && playbackService != null) { playbackService.togglePlayback(); return; }
         if (player == null || !prepared) return;
-        try { if (player.isPlaying()) player.pause(); else player.start(); } catch (Exception ignored) { }
+        try {
+            if (player.isPlaying()) {
+                player.pause();
+                resumeOnFocus = false;
+            } else if (audioFocusGranted) {
+                player.start();
+                resumeOnFocus = false;
+            }
+        } catch (Exception ignored) { }
     }
     private void toggleSlideshow() {
         showControls();
@@ -392,6 +420,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             return;
         }
         if (audioManager != null) try { audioManager.abandonAudioFocus(audioFocusListener); } catch (Exception ignored) { }
+        audioFocusGranted = false;
+        startWhenPrepared = false;
+        resumeOnFocus = false;
         prepared = false;
         handler.removeCallbacks(progressTask);
         if (seekBar != null) seekBar.setProgress(0);
@@ -416,16 +447,29 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
 
     private final AudioManager.OnAudioFocusChangeListener audioFocusListener = new AudioManager.OnAudioFocusChangeListener() {
         public void onAudioFocusChange(int change) {
-            if (player == null || !prepared) return;
-            try {
-                if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS) {
-                    resumeOnFocus = BackgroundTimePolicy.shouldResumeAfterFocusGain(
-                            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, player.isPlaying());
-                    if (player.isPlaying()) player.pause();
-                } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
-                    player.setVolume(1.0f, 1.0f); if (resumeOnFocus) player.start(); resumeOnFocus = false;
-                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) player.setVolume(0.2f, 0.2f);
-            } catch (Exception ignored) { }
+            if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS) {
+                boolean transientLoss = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
+                boolean wasPlaying = false;
+                if (player != null && prepared) try { wasPlaying = player.isPlaying(); } catch (Exception ignored) { }
+                resumeOnFocus = transientLoss && (wasPlaying || (!prepared && startWhenPrepared));
+                if (!transientLoss) startWhenPrepared = false;
+                audioFocusGranted = false;
+                if (wasPlaying) try { player.pause(); } catch (Exception ignored) { }
+            } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                audioFocusGranted = true;
+                if (player != null && prepared) {
+                    try {
+                        player.setVolume(1.0f, 1.0f);
+                        if (resumeOnFocus) player.start();
+                    } catch (Exception ignored) { }
+                    resumeOnFocus = false;
+                } else if (!prepared && resumeOnFocus) {
+                    startWhenPrepared = true;
+                    resumeOnFocus = false;
+                }
+            } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                if (player != null && prepared) try { player.setVolume(0.2f, 0.2f); } catch (Exception ignored) { }
+            }
         }
     };
 
