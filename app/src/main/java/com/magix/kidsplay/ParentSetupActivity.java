@@ -21,6 +21,7 @@ public class ParentSetupActivity extends Activity {
     private static final String PREFS = "kidsplay_parent";
     private static final String SALT = "pin_salt";
     private static final String HASH = "pin_hash";
+    private CheckBox autostartCheckBox;
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
 
     public void onCreate(Bundle state) {
@@ -147,6 +148,7 @@ public class ParentSetupActivity extends Activity {
         immersive.setOnCheckedChangeListener((button, checked) -> getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("immersive", checked).commit());
         root.addView(immersive);
         final CheckBox autostart = new CheckBox(this);
+        autostartCheckBox = autostart;
         autostart.setText(R.string.autostart);
         autostart.setTextColor(0xffffffff);
         autostart.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("autostart", false));
@@ -230,6 +232,7 @@ public class ParentSetupActivity extends Activity {
         if (requestCode == 77 && (grantResults.length == 0
                 || grantResults[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("autostart", false).commit();
+            if (autostartCheckBox != null) autostartCheckBox.setChecked(false);
             Toast.makeText(this, R.string.notification_permission_required, Toast.LENGTH_LONG).show();
         }
     }
