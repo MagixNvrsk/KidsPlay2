@@ -24,6 +24,18 @@ public class BackgroundTimePolicyTest {
         assertFalse(BackgroundTimePolicy.shouldTrack(true, true, true, false));
     }
 
+    @Test public void resumesAfterTransientFocusLossWhenPreviouslyPlaying() {
+        assertTrue(BackgroundTimePolicy.shouldResumeAfterFocusGain(true, true));
+    }
+
+    @Test public void doesNotResumeAfterPermanentFocusLoss() {
+        assertFalse(BackgroundTimePolicy.shouldResumeAfterFocusGain(false, true));
+    }
+
+    @Test public void doesNotResumeIfPlaybackWasAlreadyPaused() {
+        assertFalse(BackgroundTimePolicy.shouldResumeAfterFocusGain(true, false));
+    }
+
     @Test public void tracksPreparedBackgroundPlayback() {
         assertTrue(BackgroundTimePolicy.shouldTrack(true, true, true, true));
     }
