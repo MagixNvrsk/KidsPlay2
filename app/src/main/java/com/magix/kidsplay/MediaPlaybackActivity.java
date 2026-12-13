@@ -129,8 +129,14 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
         public void onServiceConnected(ComponentName name, IBinder binder) {
             playbackService = ((PlaybackService.LocalBinder)binder).getService();
             playbackService.setListener(MediaPlaybackActivity.this);
-            if (activityResumed) playbackService.stopBackgroundTimeGuard();
-            else playbackService.startBackgroundTimeGuard();
+            if (activityResumed) {
+                boolean wasTrackingInBackground = playbackService.isBackgroundTimeTracking();
+                playbackService.stopBackgroundTimeGuard();
+                // A sticky service may have been tracking before this Activity resumed.
+                // stopBackgroundTimeGuard() owns the shared tracker, so restart the
+                // foreground guard after handing ownership back.
+                if (wasTrackingInBackground && timeGuard != null) timeGuard.onResume();
+            } else playbackService.startBackgroundTimeGuard();
             if (!playbackService.hasQueue()) playbackService.playQueue(uris, names, position);
             else {
                 position = playbackService.getPosition();
