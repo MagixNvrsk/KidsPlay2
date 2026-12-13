@@ -3,6 +3,7 @@ package com.magix.kidsplay;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -59,12 +60,19 @@ public class ParentSetupActivity extends Activity {
 
     private void showPinEntry() {
         final android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        long wallNow = System.currentTimeMillis();
+        long elapsedNow = SystemClock.elapsedRealtime();
         long lockUntil = prefs.getLong("pin_lock_until", 0L);
-        if (System.currentTimeMillis() < lockUntil) {
+        long lockStartedElapsed = prefs.getLong("pin_lock_started_elapsed", 0L);
+        long lockUntilElapsed = prefs.getLong("pin_lock_until_elapsed", 0L);
+        if (PinLockout.isLocked(lockUntil, lockStartedElapsed, lockUntilElapsed, wallNow, elapsedNow)) {
             Toast.makeText(this, R.string.pin_locked, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        // Remove expired or legacy lockout metadata before accepting another attempt.
+        prefs.edit().remove("pin_lock_until").remove("pin_lock_started_elapsed")
+            .remove("pin_lock_until_elapsed").apply();
         final EditText pin = pinField("PIN");
         new AlertDialog.Builder(this).setTitle(R.string.parent_mode).setView(pin)
             .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
@@ -78,7 +86,8 @@ public class ParentSetupActivity extends Activity {
                         PinSecurity.ALGORITHM.equals(algorithm));
                 if (valid) {
                     android.content.SharedPreferences.Editor success = prefs.edit()
-                        .putInt("pin_failures", 0).putLong("pin_lock_until", 0L);
+                        .putInt("pin_failures", 0).remove("pin_lock_until")
+                        .remove("pin_lock_started_elapsed").remove("pin_lock_until_elapsed");
                     if (!PinSecurity.ALGORITHM.equals(algorithm)) {
                         byte[] upgradedSalt = PinSecurity.newSalt();
                         success.putString(SALT, hex(upgradedSalt))
@@ -88,9 +97,16 @@ public class ParentSetupActivity extends Activity {
                     success.commit();
                     showSettings();
                 } else {
-                    int failures = prefs.getInt("pin_failures", 0) + 1;
+                    int failures = PinLockout.nextFailureCount(prefs.getInt("pin_failures", 0));
                     android.content.SharedPreferences.Editor edit = prefs.edit().putInt("pin_failures", failures);
-                    if (failures >= 5) edit.putInt("pin_failures", 0).putLong("pin_lock_until", System.currentTimeMillis() + 30000L);
+                    if (failures >= 5) {
+                        long failedAtWall = System.currentTimeMillis();
+                        long failedAtElapsed = SystemClock.elapsedRealtime();
+                        edit.putInt("pin_failures", 0)
+                            .putLong("pin_lock_until", failedAtWall + PinLockout.LOCKOUT_MILLIS)
+                            .putLong("pin_lock_started_elapsed", failedAtElapsed)
+                            .putLong("pin_lock_until_elapsed", failedAtElapsed + PinLockout.LOCKOUT_MILLIS);
+                    }
                     edit.commit();
                     Toast.makeText(this, failures >= 5 ? R.string.pin_locked : R.string.pin_mismatch, Toast.LENGTH_LONG).show();
                     finish();
