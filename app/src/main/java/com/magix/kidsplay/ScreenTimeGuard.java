@@ -38,6 +38,7 @@ public final class ScreenTimeGuard {
 
     public ScreenTimeGuard(Activity activity) { this.activity = activity; }
     public void onResume() {
+        handler.removeCallbacks(checker);
         dialogShown = false;
         if (ScreenTimeTracker.start(activity)) {
             long remaining = ScreenTimeTracker.millisUntilLimit(activity);
