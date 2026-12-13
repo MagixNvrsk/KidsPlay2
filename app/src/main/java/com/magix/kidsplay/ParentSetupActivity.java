@@ -49,7 +49,7 @@ public class ParentSetupActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.pin_setup_title).setView(box)
             .setCancelable(false).setPositiveButton(R.string.save, (dialog, which) -> {
                 String a = first.getText().toString(), b = second.getText().toString();
-                if (a.length() != 4 || !a.equals(b)) { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); showPinCreation(); return; }
+                if (!PinInputValidator.isValidPair(a, b)) { Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show(); showPinCreation(); return; }
                 byte[] salt = PinSecurity.newSalt();
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
@@ -233,20 +233,31 @@ public class ParentSetupActivity extends Activity {
         final EditText second = pinField(getString(R.string.pin_confirm));
         box.addView(first);
         box.addView(second);
-        new AlertDialog.Builder(this).setTitle(R.string.change_pin).setView(box)
-            .setPositiveButton(R.string.save, (dialog, which) -> {
+        final AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.change_pin)
+            .setView(box).setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v -> {
                 String a = first.getText().toString();
                 String b = second.getText().toString();
-                if (a.length() != 4 || !a.equals(b)) {
+                if (!PinInputValidator.isValidPair(a, b)) {
                     Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
                     return;
                 }
                 byte[] salt = PinSecurity.newSalt();
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                boolean saved = getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(SALT, hex(salt)).putString(HASH, PinSecurity.hashPin(a, salt))
                     .putString("pin_hash_algorithm", PinSecurity.ALGORITHM)
-                    .putInt("pin_failures", 0).putLong("pin_lock_until", 0L).commit();
-                Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
-            }).setNegativeButton(R.string.cancel, null).show();
+                    .putInt("pin_failures", 0).remove("pin_lock_until")
+                    .remove("pin_lock_started_elapsed").remove("pin_lock_until_elapsed")
+                    .commit();
+                if (saved) {
+                    Toast.makeText(this, R.string.pin_changed, Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                } else {
+                    Toast.makeText(this, R.string.pin_mismatch, Toast.LENGTH_LONG).show();
+                }
+            }));
+        dialog.show();
     }
 }
