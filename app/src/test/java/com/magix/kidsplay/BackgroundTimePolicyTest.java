@@ -16,7 +16,11 @@ public class BackgroundTimePolicyTest {
         assertFalse(BackgroundTimePolicy.shouldTrack(true, true, false, false));
     }
 
-    @Test public void waitsUntilPlaybackActuallyStarts() {
+    @Test public void doesNotChargeWhileUserPausedPlayback() {
+        assertFalse(BackgroundTimePolicy.shouldTrack(true, true, true, false));
+    }
+
+    @Test public void doesNotChargeWhileAudioFocusHasPausedPlayback() {
         assertFalse(BackgroundTimePolicy.shouldTrack(true, true, true, false));
     }
 
