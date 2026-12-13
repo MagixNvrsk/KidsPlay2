@@ -53,7 +53,7 @@ public class MediaBrowserActivity extends Activity {
 
     protected void onResume() {
         super.onResume();
-        if (timeGuard != null) timeGuard.onResume();
+        if (!parentMode && timeGuard != null) timeGuard.onResume();
         if (folder != null && folder.length() > 0) ensureFolderPermission();
     }
 
@@ -74,7 +74,7 @@ public class MediaBrowserActivity extends Activity {
         }
         return false;
     }
-    protected void onPause() { if (timeGuard != null) timeGuard.onPause(); super.onPause(); }
+    protected void onPause() { if (!parentMode && timeGuard != null) timeGuard.onPause(); super.onPause(); }
 
     protected void onDestroy() {
         if (scanTask != null) scanTask.cancel(true);
