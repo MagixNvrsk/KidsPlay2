@@ -267,6 +267,8 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         try {
             if (player.isPlaying()) {
                 player.pause();
+                resumeOnFocus = false;
+                startWhenPrepared = false;
                 pauseBackgroundTimeTracking();
                 persistState();
             } else if (audioFocusGranted) {
