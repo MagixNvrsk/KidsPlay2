@@ -114,13 +114,18 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         try { return player.isPlaying(); } catch (Exception ignored) { return false; }
     }
 
-    public void stopBackgroundTimeGuard() {
-        backgroundTimeRequested = false;
+    /** Stop charging time while playback is paused, but retain the background request. */
+    private void pauseBackgroundTimeTracking() {
         backgroundTimeHandler.removeCallbacks(backgroundTimeCheck);
         if (backgroundTimeTracking) {
             backgroundTimeTracking = false;
             ScreenTimeTracker.stop(this);
         }
+    }
+
+    public void stopBackgroundTimeGuard() {
+        backgroundTimeRequested = false;
+        pauseBackgroundTimeTracking();
     }
 
     public boolean hasQueue() { return !uris.isEmpty(); }
@@ -249,11 +254,13 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
         try {
             if (player.isPlaying()) {
                 player.pause();
+                pauseBackgroundTimeTracking();
                 persistState();
             } else {
                 player.start();
                 stateHandler.removeCallbacks(savePositionTask);
                 stateHandler.postDelayed(savePositionTask, 1000L);
+                startBackgroundTimeTrackingIfReady();
             }
         } catch (Exception ignored) { }
     }
@@ -338,11 +345,15 @@ public class PlaybackService extends Service implements MediaPlayer.OnPreparedLi
                 resumeOnFocus = player.isPlaying();
                 if (resumeOnFocus) {
                     player.pause();
+                    pauseBackgroundTimeTracking();
                     persistState();
                 }
             } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
                 player.setVolume(1f, 1f);
-                if (resumeOnFocus) player.start();
+                if (resumeOnFocus) {
+                    player.start();
+                    startBackgroundTimeTrackingIfReady();
+                }
                 resumeOnFocus = false;
             } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
                 player.setVolume(0.2f, 0.2f);
