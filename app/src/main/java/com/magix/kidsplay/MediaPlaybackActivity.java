@@ -419,7 +419,9 @@ public class MediaPlaybackActivity extends Activity implements SurfaceHolder.Cal
             if (player == null || !prepared) return;
             try {
                 if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS) {
-                    resumeOnFocus = player.isPlaying(); if (resumeOnFocus) player.pause();
+                    resumeOnFocus = BackgroundTimePolicy.shouldResumeAfterFocusGain(
+                            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, player.isPlaying());
+                    if (player.isPlaying()) player.pause();
                 } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
                     player.setVolume(1.0f, 1.0f); if (resumeOnFocus) player.start(); resumeOnFocus = false;
                 } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) player.setVolume(0.2f, 0.2f);
